@@ -142,6 +142,12 @@
 <div style="margin-top:8px">On the source page, choose <b>5 minutes</b> and the longest available period, download the CSV, then import it above. The source states up to four years of 5-minute history. MGC is not listed as a separate feed; GC can be used for price-pattern research, but its volume is not MGC volume. Data source: Trading-Commodity Guide.</div></div>
 <div class="info">Required columns: timestamp, open, high, low, close. Volume is optional. Target interval: 5-minute bars for ES, NQ, GC or MGC. Import one instrument per file. Column names are case-insensitive; common aliases such as date/time and o/h/l/c are supported. One file = one instrument and timeframe. Use continuous-contract data carefully; roll adjustments can affect results.</div>
 <div class="row"><span class="pill">ES</span><span class="pill">NQ</span><span class="pill">GC</span><span class="pill">MGC</span><span class="muted" id="range"></span></div>
+<div class="panel" style="margin-top:12px;background:#0d1a2a">
+<h3>DATA QUALITY DIAGNOSTICS</h3>
+<div class="row"><button id="runDiagnostics" type="button">Run diagnostics on imported data</button><span id="diagnosticStatus" class="muted">Waiting for dataset</span></div>
+<div id="diagnosticSummary" class="info">This inspects the data currently loaded in this browser tab. It does not upload or transmit your CSV.</div>
+<div class="scroll"><table style="min-width:520px"><thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="3" class="empty">Import ES data, then run diagnostics.</td></tr></tbody></table></div>
+</div>
 <div class="warning">No live feed or broker connection. The included demo data is synthetic and only verifies that the engine runs. It is not evidence of market performance. Import real historical data before drawing conclusions.</div>
 </section>
 <section class="panel">
@@ -190,12 +196,13 @@ const $=id=>document.getElementById(id);
 function log(s){const el=$("log"),line=document.createElement("div");line.style.padding="7px 0";line.style.borderBottom="1px solid #2b405d";line.textContent=new Date().toLocaleTimeString()+" — "+s;if(el.classList.contains("empty")){el.classList.remove("empty");el.textContent=""}el.prepend(line);while(el.children.length>30)el.lastChild.remove()}
 function syncFloor(){const n=barsData.length.toLocaleString();["wall-bars","side-bars"].forEach(id=>$(id).textContent=n);["wall-tests","side-tests"].forEach(id=>$(id).textContent=experimentCount);["wall-strategies","side-strategies"].forEach(id=>$(id).textContent=results.length);if(results.length){const best=results.slice().sort((a,b)=>b.net-a.net)[0];$("side-net").textContent=money(best.net);$("side-review").textContent=best.pass?"Meets initial review threshold":"Needs further review"}else{$("side-net").textContent="—";$("side-review").textContent="Awaiting a completed test"}}
 function updateData(){ $("bars").textContent=barsData.length.toLocaleString();$("dataStatus").textContent=barsData.length?barsData.length.toLocaleString()+" bars loaded · "+(dataSource==="csv"?"CSV import":dataSource==="api"?"public API import":"synthetic demo"):"No market data loaded";$("range").textContent=barsData.length?(barsData[0].time+" → "+barsData[barsData.length-1].time):"";syncFloor()}
-function checkFiveMinuteBars(a){const ts=a.map(x=>Date.parse(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}
-function parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","datetime_utc","date","time"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+function parseTimestamp(value){if(typeof value==="number"||/^\\d{10,13}$/.test(String(value).trim())){const n=Number(value);return n<1e12?n*1000:n}return Date.parse(value)}
+function checkFiveMinuteBars(a){const ts=a.map(x=>parseTimestamp(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}
+function parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","datetime_utc","date","time","time_unix","unix","epoch"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>{const x=parseTimestamp(a.time),y=parseTimestamp(b.time);return Number.isFinite(x)&&Number.isFinite(y)?x-y:String(a.time).localeCompare(String(b.time))})}
 function aggregateToFiveMinutes(rows){
  const buckets=new Map();
  for(const r of rows){
-  const ms=Date.parse(r.time);if(!Number.isFinite(ms))continue;
+  const ms=parseTimestamp(r.time);if(!Number.isFinite(ms))continue;
   const start=Math.floor(ms/300000)*300000,key=String(start);
   let b=buckets.get(key);
   if(!b){b={time:new Date(start).toISOString(),open:r.open,high:r.high,low:r.low,close:r.close,volume:r.volume||0,count:1};buckets.set(key,b)}
@@ -278,6 +285,53 @@ document.querySelectorAll(".desk[data-agent]").forEach(d=>d.addEventListener("cl
  $("agentConsole").classList.add("open");$("agentConsole").scrollIntoView({behavior:"smooth",block:"nearest"});
 }));
 $("closeConsole").addEventListener("click",()=>$("agentConsole").classList.remove("open"));
+
+
+function runDiagnostics(){
+ const rows=barsData;
+ const out=[];
+ const add=(name,ok,detail,level="")=>out.push({name,ok,detail,level});
+ if(!rows.length){
+  $("diagnosticStatus").textContent="No data loaded";
+  $("diagnosticSummary").textContent="Import your ES CSV in this tab first. Diagnostics run locally against the in-memory dataset.";
+  $("diagnosticRows").innerHTML='<tr><td colspan="3" class="empty">No dataset to inspect.</td></tr>';
+  return;
+ }
+ const parsed=rows.map((r,i)=>({i,ms:parseTimestamp(r.time),r}));
+ const invalidTimes=parsed.filter(x=>!Number.isFinite(x.ms));
+ const valid=parsed.filter(x=>Number.isFinite(x.ms));
+ add("Timestamp parsing",invalidTimes.length===0,invalidTimes.length?invalidTimes.length+" rows have unreadable timestamps.": "All "+rows.length.toLocaleString()+" timestamps parsed.");
+ const ts=valid.map(x=>x.ms).sort((a,b)=>a-b);
+ const dup=ts.filter((v,i)=>i>0&&v===ts[i-1]).length;
+ add("Duplicate timestamps",dup===0,dup?dup+" duplicate timestamp(s) detected.":"No duplicate timestamps detected.");
+ let disorder=0;
+ for(let i=1;i<valid.length;i++)if(valid[i].ms<valid[i-1].ms)disorder++;
+ add("Chronological order",disorder===0,disorder?disorder+" backward timestamp step(s); sort order needs attention.":"Rows are in chronological order.");
+ const badOHLC=rows.filter(r=>![r.open,r.high,r.low,r.close].every(Number.isFinite)||r.high<Math.max(r.open,r.close,r.low)||r.low>Math.min(r.open,r.close,r.high)).length;
+ add("OHLC consistency",badOHLC===0,badOHLC?badOHLC+" row(s) contain impossible or non-numeric OHLC values.":"All OHLC rows pass basic high/low consistency.");
+ const badVol=rows.filter(r=>!Number.isFinite(r.volume)||r.volume<0).length;
+ add("Volume values",badVol===0,badVol?badVol+" row(s) have negative or invalid volume.":"Volume is non-negative and numeric on all rows.");
+ const diffs=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0)diffs.push(d)}
+ diffs.sort((a,b)=>a-b);
+ const median=diffs.length?diffs[Math.floor(diffs.length/2)]:NaN;
+ const five=Number.isFinite(median)&&Math.abs(median-300000)<=15000;
+ add("Bar interval",five,Number.isFinite(median)?"Median interval: "+(median/60000).toFixed(2)+" minutes. "+(five?"Consistent with 5-minute bars.":"Expected approximately 5 minutes."):"Unable to calculate interval.",five?"":"warning");
+ const offGrid=valid.filter(x=>x.ms%300000!==0).length;
+ add("5-minute clock alignment",offGrid===0,offGrid?offGrid+" timestamp(s) do not land on a 5-minute UTC boundary. Check source timezone/bar labeling.":"All timestamps align to 5-minute UTC boundaries.",offGrid?"warning":"");
+ const gaps=diffs.filter(d=>d>450000);
+ const biggest=diffs.length?Math.max(...diffs):0;
+ add("Time gaps",gaps.length===0,gaps.length?gaps.length+" gaps exceed 7.5 minutes; largest gap "+(biggest/60000).toFixed(1)+" minutes. Session closures and holidays can be normal.":"No gaps larger than 7.5 minutes.");
+ const dateSpan=valid.length?new Date(Math.min(...ts)).toISOString()+" → "+new Date(Math.max(...ts)).toISOString():"Unavailable";
+ add("Dataset coverage",valid.length===rows.length,rows.length.toLocaleString()+" rows; "+valid.length.toLocaleString()+" valid timestamps. "+dateSpan);
+ const resultRows=out.map(x=>'<tr><td>'+x.name+'</td><td class="'+(x.ok?'good':'bad')+'">'+(x.ok?'PASS':(x.level==='warning'?'CHECK':'FAIL'))+'</td><td>'+x.detail.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</td></tr>').join("");
+ $("diagnosticRows").innerHTML=resultRows;
+ const fails=out.filter(x=>!x.ok&&x.level!=="warning").length;
+ const warns=out.filter(x=>!x.ok&&x.level==="warning").length;
+ $("diagnosticStatus").textContent=fails?fails+" issue(s) · "+warns+" warning(s)":warns?warns+" warning(s) · no hard failures":"All checks passed";
+ $("diagnosticSummary").textContent="Inspected "+rows.length.toLocaleString()+" loaded bars. "+fails+" hard failure(s), "+warns+" warning(s). "+(dataSource==="demo"?"This is synthetic demo data, not market history.":dataSource==="csv"?"CSV remains local to this browser tab; nothing was uploaded.":"Data source: "+dataSource+".")+" Gap warnings may reflect overnight, weekend or holiday closures.";
+ log("Data diagnostics: "+fails+" hard failure(s), "+warns+" warning(s), "+rows.length+" bars inspected.");
+}
+$("runDiagnostics").addEventListener("click",runDiagnostics);
 
 log("Research Lab ready. Import a real OHLCV CSV to begin historical testing.");syncFloor();
 </script></body></html>
