@@ -83,6 +83,10 @@
 @keyframes botBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
 @media(max-width:600px){.bot-character{transform:scale(.85);transform-origin:top right;right:6px}.desk{min-height:155px}}
 
+
+.data-source-link{display:inline-block;margin:8px 12px 0 0;color:#6ee7ed;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.data-source-link:hover{color:#fff}
+
 </style>
 </head>
 <body>
@@ -122,6 +126,11 @@
 <section class="panel">
 <h3>1 · Data Laboratory</h3>
 <div class="row"><label class="filebtn" for="csv">Import 5-minute OHLCV CSV</label><input id="csv" type="file" accept=".csv,text/csv"><span id="dataStatus" class="muted">No market data loaded</span><span class="pill">TARGET INTERVAL · 5 MIN</span></div>
+<div class="info"><b>FREE HISTORICAL DATA SOURCES</b><br>
+<a class="data-source-link" href="https://trading-commodity.com/download/es/" target="_blank" rel="noopener">Download ES 5-minute futures data ↗</a>
+<a class="data-source-link" href="https://trading-commodity.com/download/nq/" target="_blank" rel="noopener">Download NQ 5-minute futures data ↗</a>
+<a class="data-source-link" href="https://trading-commodity.com/download/gc/" target="_blank" rel="noopener">Download GC 5-minute futures data ↗</a>
+<div style="margin-top:8px">On the source page, choose <b>5 minutes</b> and the longest available period, download the CSV, then import it above. The source states up to four years of 5-minute history. MGC is not listed as a separate feed; GC can be used for price-pattern research, but its volume is not MGC volume. Data source: Trading-Commodity Guide.</div></div>
 <div class="info">Required columns: timestamp, open, high, low, close. Volume is optional. Target interval: 5-minute bars for ES, NQ, GC or MGC. Import one instrument per file. Column names are case-insensitive; common aliases such as date/time and o/h/l/c are supported. One file = one instrument and timeframe. Use continuous-contract data carefully; roll adjustments can affect results.</div>
 <div class="row"><span class="pill">ES</span><span class="pill">NQ</span><span class="pill">GC</span><span class="pill">MGC</span><span class="muted" id="range"></span></div>
 <div class="warning">No live feed or broker connection. The included demo data is synthetic and only verifies that the engine runs. It is not evidence of market performance. Import real historical data before drawing conclusions.</div>
