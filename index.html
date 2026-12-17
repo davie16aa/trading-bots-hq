@@ -170,7 +170,7 @@
 <div class="agent">🔬 <b>Trend / EMA crossover</b><small>Fast/slow moving-average cross, ATR stop and 2R target.</small></div>
 <div class="agent">🚀 <b>Range breakout</b><small>Close breaks prior rolling high/low; ATR-based risk and reward.</small></div>
 <div class="agent">↩️ <b>RSI mean reversion</b><small>Oversold/overbought reversal with mean-reversion exit logic.</small></div>
-<div class="agent">📏 <b>VWAP reclaim</b><small>Intraday cumulative VWAP reclaim/reject, reset by date when timestamps permit.</small></div>
+<div class="agent">📏 <b>VWAP reclaim</b><small>Intraday cumulative VWAP reclaim/reject, reset at the 6:00 p.m. Eastern futures-session boundary.</small></div>
 <div class="agent">🧪 <b>Parameter variants</b><small>Multiple lookbacks and thresholds are tested as separate experiments.</small></div>
 <div class="agent">🛡️ <b>Independent risk review</b><small>Out-of-sample, drawdown, trade count, profit factor and expectancy checks.</small></div>
 </div>
@@ -341,7 +341,15 @@ function ema(a,i,n,key="close"){
 }
 function atr(a,i,n=14){if(i<n)return null;let s=0;for(let j=i-n+1;j<=i;j++){const prev=a[j-1]?.close??a[j].close;s+=Math.max(a[j].high-a[j].low,Math.abs(a[j].high-prev),Math.abs(a[j].low-prev))}return s/n}
 function rsi(a,i,n=14){if(i<n)return null;let up=0,dn=0;for(let j=i-n+1;j<=i;j++){const d=a[j].close-a[j-1].close;if(d>0)up+=d;else dn-=d}if(dn===0)return 100;return 100-100/(1+(up/n)/(dn/n))}
-function dayKey(t){const s=String(t);return s.slice(0,10)}
+const tradingDayCache=new Map();
+function dayKey(t){
+ const ms=parseTimestamp(t);if(!Number.isFinite(ms))return String(t).slice(0,10);
+ const hourKey=Math.floor(ms/3600000);let key=tradingDayCache.get(hourKey);if(key)return key;
+ const parts={};for(const p of easternTimeFormatter.formatToParts(new Date(ms)))if(p.type!=="literal")parts[p.type]=Number(p.value);
+ let day=Date.UTC(parts.year,parts.month-1,parts.day);if(parts.hour>=18)day+=86400000;
+ const d=new Date(day);key=d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
+ tradingDayCache.set(hourKey,key);return key;
+}
 const vwapCache=new WeakMap();
 function vwap(a,i){
  let values=vwapCache.get(a);
