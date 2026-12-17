@@ -191,47 +191,77 @@
 </div>
 </main>
 <script>
-let barsData=[],results=[],experimentCount=0,dataSource="none";
+let barsData=[],results=[],experimentCount=0,dataSource="none",activeDatasetMarket="ES";
 const $=id=>document.getElementById(id);
 function log(s){const el=$("log"),line=document.createElement("div");line.style.padding="7px 0";line.style.borderBottom="1px solid #2b405d";line.textContent=new Date().toLocaleTimeString()+" — "+s;if(el.classList.contains("empty")){el.classList.remove("empty");el.textContent=""}el.prepend(line);while(el.children.length>30)el.lastChild.remove()}
 function syncFloor(){const n=barsData.length.toLocaleString();["wall-bars","side-bars"].forEach(id=>$(id).textContent=n);["wall-tests","side-tests"].forEach(id=>$(id).textContent=experimentCount);["wall-strategies","side-strategies"].forEach(id=>$(id).textContent=results.length);if(results.length){const best=results.slice().sort((a,b)=>b.net-a.net)[0];$("side-net").textContent=money(best.net);$("side-review").textContent=best.pass?"Meets initial review threshold":"Needs further review"}else{$("side-net").textContent="—";$("side-review").textContent="Awaiting a completed test"}}
 function updateData(){ $("bars").textContent=barsData.length.toLocaleString();$("dataStatus").textContent=barsData.length?barsData.length.toLocaleString()+" bars loaded · "+(dataSource==="csv"?"CSV import":dataSource==="api"?"public API import":"synthetic demo"):"No market data loaded";$("range").textContent=barsData.length?(barsData[0].time+" → "+barsData[barsData.length-1].time):"";syncFloor()}
-function saveDatasetLocally(){
+function openDatasetDB(){
  return new Promise((resolve,reject)=>{
-  if(!("indexedDB" in window)){resolve(false);return}
+  if(!("indexedDB" in window)){resolve(null);return}
   const req=indexedDB.open("TradingBotsHQ",1);
   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("datasets"))req.result.createObjectStore("datasets")};
+  req.onsuccess=()=>resolve(req.result);
   req.onerror=()=>reject(req.error);
-  req.onsuccess=()=>{
-   const db=req.result,tx=db.transaction("datasets","readwrite");
-   tx.objectStore("datasets").put({bars:barsData,source:dataSource,market:$("market").value,pointValue:$("pointValue").value,updatedAt:new Date().toISOString()},"active");
-   tx.oncomplete=()=>{db.close();resolve(true)};
-   tx.onerror=()=>{db.close();reject(tx.error)};
-  };
  });
 }
-function restoreDatasetLocally(){
- if(!("indexedDB" in window))return;
- const req=indexedDB.open("TradingBotsHQ",1);
- req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("datasets"))req.result.createObjectStore("datasets")};
- req.onsuccess=()=>{
-  const db=req.result,tx=db.transaction("datasets","readonly"),get=tx.objectStore("datasets").get("active");
+async function saveDatasetLocally(market=activeDatasetMarket){
+ const db=await openDatasetDB();if(!db)return false;
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("datasets","readwrite");
+  tx.objectStore("datasets").put({bars:barsData,source:dataSource,market,pointValue:$("pointValue").value,updatedAt:new Date().toISOString()},"market:"+market);
+  tx.oncomplete=()=>{db.close();resolve(true)};
+  tx.onerror=()=>{db.close();reject(tx.error)};
+ });
+}
+async function loadMarketDataset(market){
+ const db=await openDatasetDB();if(!db)return false;
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("datasets","readonly"),store=tx.objectStore("datasets"),get=store.get("market:"+market);
   get.onsuccess=()=>{
    const saved=get.result;
-   if(saved&&Array.isArray(saved.bars)&&saved.bars.length&&!barsData.length){
-    barsData=saved.bars;dataSource=saved.source||"csv";
-    if(saved.market)$("market").value=saved.market;
-    if(saved.pointValue)$("pointValue").value=saved.pointValue;
-    updateData();
-    $("runStatus").textContent="Restored locally saved dataset";
-    $("diagnosticStatus").textContent="Saved dataset restored · run diagnostics";
-    log("Restored "+barsData.length.toLocaleString()+" bars from this browser's private local storage.");
-   }
-   db.close();
+   barsData=saved&&Array.isArray(saved.bars)?saved.bars:[];
+   dataSource=saved?.source||"none";activeDatasetMarket=market;
+   $("pointValue").value=saved?.pointValue||({ES:50,NQ:20,GC:100,MGC:10}[market]||50);
+   updateData();
+   $("runStatus").textContent=barsData.length?"Loaded saved "+market+" dataset":"No "+market+" dataset saved yet";
+   $("diagnosticStatus").textContent=barsData.length?"Saved "+market+" dataset loaded · run diagnostics":"Import "+market+" CSV or fetch its history";
+   db.close();resolve(true);
   };
-  get.onerror=()=>db.close();
- };
+  get.onerror=()=>{db.close();reject(get.error)};
+ });
 }
+async function restoreDatasetLocally(){
+ const db=await openDatasetDB();if(!db)return;
+ const market=$("market").value;
+ const store=db.transaction("datasets","readonly").objectStore("datasets");
+ const get=store.get("market:"+market);
+ get.onsuccess=async()=>{
+  if(get.result){db.close();await loadMarketDataset(market);if(barsData.length)log("Restored "+barsData.length.toLocaleString()+" "+market+" bars from this browser's local storage.");return}
+  const legacy=store.get("active");
+  legacy.onsuccess=async()=>{
+   const saved=legacy.result;db.close();
+   if(saved&&Array.isArray(saved.bars)&&saved.bars.length){
+    const legacyMarket=saved.market||market;
+    if(legacyMarket===market){
+     barsData=saved.bars;dataSource=saved.source||"csv";activeDatasetMarket=market;
+     $("pointValue").value=saved.pointValue||({ES:50,NQ:20,GC:100,MGC:10}[market]||50);
+     updateData();$("runStatus").textContent="Restored locally saved "+market+" dataset";
+     await saveDatasetLocally(market);
+     log("Migrated "+barsData.length.toLocaleString()+" "+market+" bars into market-specific storage.");
+    }
+   }
+  };
+  legacy.onerror=()=>db.close();
+ };
+ get.onerror=()=>db.close();
+}
+$("market").addEventListener("change",async()=>{
+ const next=$("market").value,previous=activeDatasetMarket;
+ if(barsData.length&&previous!==next){await saveDatasetLocally(previous);}
+ await loadMarketDataset(next);
+ log(next+" market selected. "+(barsData.length?barsData.length.toLocaleString()+" saved bars ready.":"No saved dataset yet; import or fetch data for this market."));
+});
 function parseTimestamp(value){if(typeof value==="number"||/^\\d{10,13}$/.test(String(value).trim())){const n=Number(value);return n<1e12?n*1000:n}return Date.parse(value)}
 function checkFiveMinuteBars(a){const ts=a.map(x=>parseTimestamp(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}
 function parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","datetime_utc","date","time","time_unix","unix","epoch"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>{const x=parseTimestamp(a.time),y=parseTimestamp(b.time);return Number.isFinite(x)&&Number.isFinite(y)?x-y:String(a.time).localeCompare(String(b.time))})}
