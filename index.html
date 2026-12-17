@@ -365,7 +365,7 @@ function backtest(type,param,data,cfg){
     if(dir){
      const av=atr(data,i,14);if(!av)continue;
      const stopDist=Math.max(av*param.stopMult,.01);
-     const qty=Math.floor(cfg.risk/(stopDist*cfg.pointValue));
+     const riskPerContract=(stopDist+cfg.slippage)*cfg.pointValue+cfg.commission*2;const qty=Math.floor(cfg.risk/riskPerContract);
      if(qty<1)continue;
      const entry=data[i+1].open+dir*cfg.slippage;
      pos={dir,entry,qty,stop:entry-dir*stopDist,target:entry+dir*stopDist*param.rr,entryIndex:i+1};
