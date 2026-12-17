@@ -38,6 +38,51 @@
 @media(max-width:950px){.floor-shell{grid-template-columns:1fr}.floor-side{display:grid;grid-template-columns:repeat(2,1fr)}.floor-side h3,.floor-note,.market-list{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.desk-chart i,.desk-dot{animation:none}}@media(max-width:600px){.floor{padding:13px;min-height:0}.wall-screen:before{height:65px}.wall-screen:after{height:45px;top:25px}.floor-desks{gap:16px 10px}.desk{min-height:135px}.floor-desks{grid-template-columns:repeat(2,1fr);gap:10px}.desk{min-height:100px}.screen-readouts{grid-template-columns:repeat(2,1fr)}.floor-side{grid-template-columns:1fr 1fr}.floor-head{align-items:flex-start;flex-direction:column}}
 
+
+/* Cartoon robot crew: visible full-body bot characters at every workstation */
+.floor{background:linear-gradient(180deg,#a9d9ee 0%,#d7edf0 31%,#8bb9c7 32%,#527b91 100%);border:4px solid #f5d58a;box-shadow:inset 0 0 0 5px #ffffff35,0 12px 30px #0008}
+.floor:before{background:radial-gradient(ellipse at 50% 14%,#fff9 0 2%,transparent 36%),linear-gradient(90deg,#ffffff20 1px,transparent 1px),linear-gradient(#ffffff20 1px,transparent 1px);background-size:auto,44px 44px,44px 44px;opacity:.7}
+.floor:after{background:repeating-linear-gradient(90deg,#f5d58a88 0 3px,transparent 3px 68px),repeating-linear-gradient(0deg,#f5d58a66 0 3px,transparent 3px 50px),linear-gradient(180deg,#7295a0,#34566a);border:4px solid #f5d58a}
+.floor-head strong{color:#14364a;text-shadow:0 1px #fff}.floor-head small{color:#31566a}.live-light{color:#126d51;font-weight:900}
+.wall-screen{border:8px solid #e5b65e;border-radius:16px;background:linear-gradient(135deg,#183d52,#0c2237);box-shadow:0 9px 0 #986d3e,0 15px 25px #18334477}
+.wall-screen:before{border:3px solid #7dc8ce;border-radius:8px;background:repeating-linear-gradient(90deg,transparent 0 24%,#62d8ce25 24.2% 24.5%),linear-gradient(180deg,#092536,#071827)}
+.wall-screen:after{filter:drop-shadow(0 0 3px #50d8e8)}
+.floor-desks:before{background:linear-gradient(180deg,#f5d58a,#a66c40 55%,#70482e);height:24px;border:3px solid #ffe4a2;border-radius:14px;box-shadow:0 10px 0 #523a35,0 18px 20px #0005}
+.desk{min-height:178px;padding:12px 12px 10px;border:3px solid #f4d28a;border-radius:16px;background:linear-gradient(145deg,#fff4d4,#e9b76f 70%,#b8794e);box-shadow:0 9px 0 #81583f,0 14px 17px #17334466,inset 0 2px #fff}
+.desk:after{background:#986944;border:2px solid #f6d99d;height:10px;bottom:-12px}
+.desk b{color:#17374b;font-size:12px;text-shadow:0 1px #fff}
+.desk small{color:#31566a;font-weight:700}
+.desk-icon{filter:none}.desk-dot{background:#21a76f}
+.desk-chart{background:#24465a22;border-radius:4px;padding:1px 3px}
+.desk-chart i{background:linear-gradient(#21b98a,#1689a6)}
+.agent-console{background:#12324a;border:3px solid #f2cb7c}
+.floor-side{background:linear-gradient(160deg,#e7f4e9,#b9d6d5);border:3px solid #f1ce82;color:#17374b}
+.floor-side h3,.side-stat strong{color:#17374b}.side-stat{background:#fff9e9;border:2px solid #e6bd72}.side-stat small{color:#47687a}.side-market{border-color:#a8c6c5;color:#23475c}.floor-note{color:#426477;border-color:#a8c6c5}
+.bot-character{position:absolute;right:12px;top:18px;width:66px;height:94px;z-index:3;pointer-events:none;filter:drop-shadow(0 5px 2px #24405255);animation:botBob 2.4s ease-in-out infinite}
+.bot-character .bot-antenna{position:absolute;left:31px;top:0;width:4px;height:12px;background:#38566a;border-radius:4px}
+.bot-character .bot-antenna:after{content:"";position:absolute;left:-4px;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--bot-accent);border:2px solid #fff}
+.bot-character .bot-head{position:absolute;top:11px;left:10px;width:48px;height:38px;border:3px solid #526a7a;border-radius:14px 14px 12px 12px;background:linear-gradient(145deg,#fff,#b9d8df);box-shadow:inset 0 -4px #9abac4}
+.bot-character .bot-face{position:absolute;left:8px;top:10px;width:27px;height:14px;border-radius:8px;background:#15364b;display:flex;justify-content:space-evenly;align-items:center}
+.bot-character .bot-eye{width:5px;height:7px;background:#69f4e0;border-radius:50%;box-shadow:0 0 5px #69f4e0}
+.bot-character .bot-mouth{position:absolute;bottom:4px;left:18px;width:10px;height:3px;border-radius:3px;background:#527184}
+.bot-character .bot-body{position:absolute;top:51px;left:15px;width:38px;height:29px;border:3px solid #526a7a;border-radius:9px 9px 7px 7px;background:linear-gradient(135deg,var(--bot-accent),var(--bot-dark));box-shadow:inset 0 -5px #0002}
+.bot-character .bot-badge{position:absolute;top:8px;left:13px;width:7px;height:7px;border-radius:50%;background:#fff7a8;border:1px solid #fff}
+.bot-character .bot-arm{position:absolute;top:55px;width:9px;height:25px;border:3px solid #526a7a;border-radius:8px;background:#c5dfe4}
+.bot-character .bot-arm.left{left:6px;transform:rotate(18deg)}.bot-character .bot-arm.right{right:4px;transform:rotate(-18deg)}
+.bot-character .bot-hand{position:absolute;bottom:7px;width:11px;height:11px;border-radius:50%;background:#f1c77b;border:2px solid #526a7a}
+.bot-character .bot-hand.left{left:3px}.bot-character .bot-hand.right{right:1px}
+.bot-character .bot-leg{position:absolute;top:77px;width:9px;height:13px;border:2px solid #526a7a;border-radius:4px 4px 6px 6px;background:#9ebec9}
+.bot-character .bot-leg.left{left:22px}.bot-character .bot-leg.right{right:20px}
+.bot-character .bot-foot{position:absolute;bottom:0;width:15px;height:7px;border-radius:6px;background:#425d70}
+.bot-character .bot-foot.left{left:17px}.bot-character .bot-foot.right{right:14px}
+.desk:nth-child(2) .bot-character{--bot-accent:#4c9fe0;--bot-dark:#23639a}
+.desk:nth-child(3) .bot-character{--bot-accent:#ed9c46;--bot-dark:#b95d32}
+.desk:nth-child(4) .bot-character{--bot-accent:#9b83dc;--bot-dark:#5e4da5}
+.desk:nth-child(5) .bot-character{--bot-accent:#58c99a;--bot-dark:#24815f}
+.desk:nth-child(6) .bot-character{--bot-accent:#e47d83;--bot-dark:#a93d5c}
+@keyframes botBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
+@media(max-width:600px){.bot-character{transform:scale(.85);transform-origin:top right;right:6px}.desk{min-height:155px}}
+
 </style>
 </head>
 <body>
@@ -157,6 +202,16 @@ const agentInfo={
  risk:{title:"Risk Auditor",task:"Reviews trade sizing, commissions, slippage, drawdown, sample size and out-of-sample performance.",market:"All markets",capability:"The current local engine calculates basic risk metrics. This workstation is not an independent AI reviewer."},
  backtest:{title:"Backtest Engineer",task:"Owns the repeatability and assumptions of historical simulations, including entry timing and stop/target handling.",market:"All markets",capability:"The current deterministic backtest runs locally when you press Run full experiment suite. It is not an autonomous agent."}
 };
+
+/* Give each workstation its own cartoon robot body */
+document.querySelectorAll(".desk[data-agent]").forEach((desk,index)=>{
+ const bot=document.createElement("div");
+ bot.className="bot-character";
+ bot.setAttribute("aria-hidden","true");
+ bot.innerHTML='<span class="bot-antenna"></span><span class="bot-head"><span class="bot-face"><i class="bot-eye"></i><i class="bot-eye"></i></span><i class="bot-mouth"></i></span><span class="bot-body"><i class="bot-badge"></i></span><i class="bot-arm left"></i><i class="bot-arm right"></i><i class="bot-hand left"></i><i class="bot-hand right"></i><i class="bot-leg left"></i><i class="bot-leg right"></i><i class="bot-foot left"></i><i class="bot-foot right"></i>';
+ desk.appendChild(bot);
+});
+
 document.querySelectorAll(".desk[data-agent]").forEach(d=>d.addEventListener("click",()=>{
  const a=agentInfo[d.dataset.agent];if(!a)return;
  $("consoleTitle").textContent=a.title;$("consoleTask").textContent=a.task;$("consoleMarket").textContent="MARKET COVERAGE: "+a.market;$("consoleCapability").textContent=a.capability;
