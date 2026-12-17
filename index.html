@@ -92,7 +92,7 @@
 <body>
 <header><div><h1>⚡ TRADING BOTS HQ</h1><small class="muted">COLLABORATIVE QUANTITATIVE RESEARCH</small></div><span class="status" id="mode">● PAPER / RESEARCH ONLY</span></header>
 <main>
-<div class="top"><div><div class="muted">COMMAND CENTER / VERSION 0.5</div><h2>Strategy Research Lab</h2><small class="muted">ES · NQ · GC · MGC · CSV-DRIVEN HISTORICAL TESTING</small></div><div class="row"><button id="demo" class="primary">Load demo dataset</button><button id="clear">Clear data</button></div></div>
+<div class="top"><div><div class="muted">COMMAND CENTER / VERSION 0.8</div><h2>Strategy Research Lab</h2><small class="muted">ES · NQ · GC · MGC · CSV-DRIVEN HISTORICAL TESTING</small></div><div class="row"><button id="demo" class="primary">Load demo dataset</button><button id="clear">Clear data</button></div></div>
 
 <section class="floor-shell" aria-label="Virtual trading floor and live research stats">
  <div class="floor">
@@ -127,6 +127,15 @@
 <h3>1 · Data Laboratory</h3>
 <div class="row"><label class="filebtn" for="csv">Import 5-minute OHLCV CSV</label><input id="csv" type="file" accept=".csv,text/csv"><span id="dataStatus" class="muted">No market data loaded</span><span class="pill">TARGET INTERVAL · 5 MIN</span></div>
 <div class="info"><b>FREE HISTORICAL DATA SOURCES</b><br>
+<div class="row" style="margin:8px 0;align-items:end">
+<label class="field">Automatic history range<select id="apiRange"><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>
+<button id="autoFetch" class="primary" type="button">Auto-fetch ES / NQ data</button><span id="apiStatus" class="muted">Fetches public 1-minute bars and aggregates them into 5-minute bars.</span>
+</div>
+<a class="data-source-link" href="https://nasdaqbtc.abacusai.app/data" target="_blank" rel="noopener">View ES / NQ API source and data notes ↗</a><br>
+<a class="data-source-link" href="https://trading-commodity.com/download/es/" target="_blank" rel="noopener">Download ES 5-minute futures data ↗</a>
+<a class="data-source-link" href="https://trading-commodity.com/download/nq/" target="_blank" rel="noopener">Download NQ 5-minute futures data ↗</a>
+<a class="data-source-link" href="https://trading-commodity.com/download/gc/" target="_blank" rel="noopener">Download GC 5-minute futures data ↗</a>
+<div style="margin-top:8px">Automatic retrieval currently targets the API's documented ES1 and NQ1 datasets. GC/MGC are not yet validated through that API; use the GC source link and CSV import for now. The Trading-Commodity source offers up to four years of 5-minute ES/NQ/GC history. MGC is not listed as a separate feed; GC volume is not MGC volume.</div></div>
 <a class="data-source-link" href="https://trading-commodity.com/download/es/" target="_blank" rel="noopener">Download ES 5-minute futures data ↗</a>
 <a class="data-source-link" href="https://trading-commodity.com/download/nq/" target="_blank" rel="noopener">Download NQ 5-minute futures data ↗</a>
 <a class="data-source-link" href="https://trading-commodity.com/download/gc/" target="_blank" rel="noopener">Download GC 5-minute futures data ↗</a>
@@ -179,8 +188,48 @@ let barsData=[],results=[],experimentCount=0,dataSource="none";
 const $=id=>document.getElementById(id);
 function log(s){const el=$("log"),line=document.createElement("div");line.style.padding="7px 0";line.style.borderBottom="1px solid #2b405d";line.textContent=new Date().toLocaleTimeString()+" — "+s;if(el.classList.contains("empty")){el.classList.remove("empty");el.textContent=""}el.prepend(line);while(el.children.length>30)el.lastChild.remove()}
 function syncFloor(){const n=barsData.length.toLocaleString();["wall-bars","side-bars"].forEach(id=>$(id).textContent=n);["wall-tests","side-tests"].forEach(id=>$(id).textContent=experimentCount);["wall-strategies","side-strategies"].forEach(id=>$(id).textContent=results.length);if(results.length){const best=results.slice().sort((a,b)=>b.net-a.net)[0];$("side-net").textContent=money(best.net);$("side-review").textContent=best.pass?"Meets initial review threshold":"Needs further review"}else{$("side-net").textContent="—";$("side-review").textContent="Awaiting a completed test"}}
-function updateData(){ $("bars").textContent=barsData.length.toLocaleString();$("dataStatus").textContent=barsData.length?barsData.length.toLocaleString()+" bars loaded · "+(dataSource==="csv"?"CSV import":"synthetic demo"):"No market data loaded";$("range").textContent=barsData.length?(barsData[0].time+" → "+barsData[barsData.length-1].time):"";syncFloor()}
-function checkFiveMinuteBars(a){const ts=a.map(x=>Date.parse(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}\nfunction parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","date","time"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+function updateData(){ $("bars").textContent=barsData.length.toLocaleString();$("dataStatus").textContent=barsData.length?barsData.length.toLocaleString()+" bars loaded · "+(dataSource==="csv"?"CSV import":dataSource==="api"?"public API import":"synthetic demo"):"No market data loaded";$("range").textContent=barsData.length?(barsData[0].time+" → "+barsData[barsData.length-1].time):"";syncFloor()}
+function checkFiveMinuteBars(a){const ts=a.map(x=>Date.parse(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}\nfunction parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","datetime_utc","date","time"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+function aggregateToFiveMinutes(rows){
+ const buckets=new Map();
+ for(const r of rows){
+  const ms=Date.parse(r.time);if(!Number.isFinite(ms))continue;
+  const start=Math.floor(ms/300000)*300000,key=String(start);
+  let b=buckets.get(key);
+  if(!b){b={time:new Date(start).toISOString(),open:r.open,high:r.high,low:r.low,close:r.close,volume:r.volume||0,count:1};buckets.set(key,b)}
+  else{b.high=Math.max(b.high,r.high);b.low=Math.min(b.low,r.low);b.close=r.close;b.volume+=(r.volume||0);b.count++}
+ }
+ return [...buckets.values()].filter(b=>b.count===5).sort((a,b)=>a.time.localeCompare(b.time)).map(({count,...b})=>b);
+}
+async function autoFetchMarket(){
+ const market=$("market").value;
+ if(!["ES","NQ"].includes(market)){ $("apiStatus").textContent="This API currently documents ES1 and NQ1 only. For GC/MGC, use the GC CSV source until a futures feed is verified.";return}
+ const days=Number($("apiRange").value)||90;
+ const end=new Date(),start=new Date(end.getTime()-days*86400000);
+ const iso=d=>d.toISOString().slice(0,10);
+ const ticker=market==="ES"?"ES1":"NQ1";
+ const url=new URL("https://nasdaqbtc.abacusai.app/api/nq-data");
+ url.search=new URLSearchParams({ticker,interval:"1",from:iso(start),to:iso(end),format:"csv",limit:"500000",order:"asc"}).toString();
+ $("autoFetch").disabled=true;$("apiStatus").textContent="Requesting "+market+" 1-minute history…";
+ try{
+  const response=await fetch(url.toString(),{method:"GET",mode:"cors"});
+  if(!response.ok)throw new Error("Data source returned HTTP "+response.status);
+  const csv=await response.text();
+  if(!csv||!/(^|\\n)(datetime_utc|time_unix|timestamp|datetime),/i.test(csv.slice(0,500)))throw new Error("The source did not return the documented CSV format.");
+  const raw=parseCSV(csv.replace(/^datetime_utc,/i,"timestamp,"));
+  if(raw.length<100)throw new Error("The API returned fewer than 100 usable minute bars.");
+  const five=aggregateToFiveMinutes(raw);
+  if(five.length<100)throw new Error("Could not form enough complete 5-minute bars from the response.");
+  barsData=five;dataSource="api";$("pointValue").value=market==="ES"?50:20;updateData();
+  $("dataStatus").textContent=five.length.toLocaleString()+" 5-minute bars loaded · public API · "+checkFiveMinuteBars(five);
+  $("runStatus").textContent="Ready to test";$("apiStatus").textContent="Loaded "+raw.length.toLocaleString()+" one-minute bars → "+five.length.toLocaleString()+" complete 5-minute bars.";
+  log("Auto-fetched "+market+" 1-minute bars from public API and aggregated them into "+five.length+" complete 5-minute bars. Verify source coverage before research.");
+ }catch(err){
+  $("apiStatus").textContent="Automatic fetch failed: "+err.message+". Your browser may block cross-origin requests (CORS); use the CSV source links below as fallback.";
+  log("Automatic data fetch failed: "+err.message);
+ }finally{$("autoFetch").disabled=false}
+}
+$("autoFetch").addEventListener("click",autoFetchMarket);
 $("csv").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{barsData=parseCSV(await f.text());dataSource="csv";updateData();const intervalMsg=checkFiveMinuteBars(barsData);if(intervalMsg)$("dataStatus").textContent+=" · "+intervalMsg;log("Imported "+f.name+" with "+barsData.length+" valid bars. Verify instrument, timeframe and session coverage.");$("runStatus").textContent="Ready to test"}catch(err){alert(err.message)}e.target.value=""});
 function demoData(){let p=5000,arr=[],day=1;for(let i=0;i<1800;i++){const drift=Math.sin(i/37)*.32+(i%230<115?.035:-.025);const o=p,c=o+drift+(Math.sin(i*1.71)*1.2),h=Math.max(o,c)+.3+Math.abs(Math.sin(i*.73))*.7,l=Math.min(o,c)-.3-Math.abs(Math.cos(i*.61))*.7;p=c;arr.push({time:"DemoDay"+String(Math.floor(i/390)).padStart(2,"0")+"-"+String(i%390).padStart(3,"0"),open:o,high:h,low:l,close:c,volume:1000+Math.round(Math.abs(Math.sin(i))*700)})}barsData=arr;dataSource="demo";updateData();log("Loaded synthetic demo series. Results only confirm engine operation, not strategy edge.");$("runStatus").textContent="Demo data ready"}
 $("demo").onclick=demoData;
