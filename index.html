@@ -177,7 +177,7 @@
 </section>
 <section class="panel wide">
 <h3>4 · Experiment Results & Leaderboard</h3>
-<div class="scroll"><table><thead><tr><th>Strategy</th><th>Market</th><th>Trades OOS</th><th>Net OOS</th><th>Win %</th><th>Profit factor</th><th>Max DD</th><th>Expectancy</th><th>Review</th></tr></thead><tbody id="results"><tr><td colspan="9" class="empty">No experiments yet. Import data or load the synthetic demo dataset.</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Strategy</th><th>Market</th><th>Trades OOS</th><th>Signals OOS</th><th>Skipped: risk</th><th>Net OOS</th><th>Win %</th><th>Profit factor</th><th>Max DD</th><th>Expectancy</th><th>Review</th></tr></thead><tbody id="results"><tr><td colspan="11" class="empty">No experiments yet. Import data or load the synthetic demo dataset.</td></tr></tbody></table></div>
 </section>
 <section class="panel">
 <h3>5 · Collaborative Research Agents</h3>
@@ -355,7 +355,7 @@ function backtest(type,param,data,cfg){
  const split=Math.floor(data.length*.7);
  const warm=Math.max(param.slow||0,param.lookback||0,param.period||0,30)+2;
  function simulate(startIndex,endIndex){
-  let pos=null,trades=[],equity=0,peak=0,maxDD=0;
+  let pos=null,trades=[],equity=0,peak=0,maxDD=0,signals=0,riskSkips=0;
   const firstSignal=Math.max(warm,startIndex-1);
   for(let i=firstSignal;i<endIndex;i++){
    const b=data[i];
@@ -375,10 +375,11 @@ function backtest(type,param,data,cfg){
    if(!pos&&i+1<endIndex){
     const dir=signal(type,data,i,param);
     if(dir){
+     signals++;
      const av=atr(data,i,14);if(!av)continue;
      const stopDist=Math.max(av*param.stopMult,.01);
      const riskPerContract=(stopDist+cfg.slippage)*cfg.pointValue+cfg.commission*2;const qty=Math.floor(cfg.risk/riskPerContract);
-     if(qty<1)continue;
+     if(qty<1){riskSkips++;continue;}
      const entry=data[i+1].open+dir*cfg.slippage;
      pos={dir,entry,qty,stop:entry-dir*stopDist,target:entry+dir*stopDist*param.rr,entryIndex:i+1};
     }
@@ -391,13 +392,13 @@ function backtest(type,param,data,cfg){
    trades.push({net,entryIndex:pos.entryIndex,exitIndex:endIndex-1,why:"End of test"});
    equity+=net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity);
   }
-  return {trades,equity,maxDD};
+  return {trades,equity,maxDD,signals,riskSkips};
  }
  const train=simulate(warm,split),test=simulate(split,data.length),oos=test.trades;
  const wins=oos.filter(t=>t.net>0),losses=oos.filter(t=>t.net<0);
  const net=oos.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);
  const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);
- return{type,market:cfg.market,param,trades:oos.length,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:test.maxDD,expectancy:oos.length?net/oos.length:0,trainTrades:train.trades.length,pass:oos.length>=30&&net>0&&pf>=1.2&&test.maxDD<cfg.risk*20};
+ return{type,market:cfg.market,param,trades:oos.length,signals:test.signals,riskSkips:test.riskSkips,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:test.maxDD,expectancy:oos.length?net/oos.length:0,trainTrades:train.trades.length,pass:oos.length>=30&&net>0&&pf>=1.2&&test.maxDD<cfg.risk*20};
 }
 async function runSuite(){
  const button=$("run"),status=$("runStatus");
@@ -419,7 +420,7 @@ async function runSuite(){
 }
 $("run").onclick=runSuite;
 function money(x){return (x<0?"-$":"$")+Math.abs(x).toFixed(2)}
-function render(){syncFloor();const body=$("results");body.innerHTML="";if(!results.length){body.innerHTML='<tr><td colspan="9" class="empty">No experiments yet.</td></tr>';return}const sorted=results.slice().sort((a,b)=>b.net-a.net);sorted.forEach(r=>{const tr=document.createElement("tr"),cells=[r.type,r.market,r.trades,money(r.net),r.winRate.toFixed(1)+"%",r.pf===Infinity?"∞":r.pf.toFixed(2),money(r.maxDD),money(r.expectancy),r.pass?"REVIEW PASS":"NOT PASSED"];cells.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===3||i===8)td.className=i===3?(r.net>=0?"good":"bad"):(r.pass?"good":"bad");tr.appendChild(td)});body.appendChild(tr)});const top=sorted[0];$("topnet").textContent=money(top.net);$("topnet").className=top.net>=0?"good":"bad"}
+function render(){syncFloor();const body=$("results");body.innerHTML="";if(!results.length){body.innerHTML='<tr><td colspan="9" class="empty">No experiments yet.</td></tr>';return}const sorted=results.slice().sort((a,b)=>b.net-a.net);sorted.forEach(r=>{const tr=document.createElement("tr"),cells=[r.type,r.market,r.trades,r.signals??0,r.riskSkips??0,money(r.net),r.winRate.toFixed(1)+"%",r.pf===Infinity?"∞":r.pf.toFixed(2),money(r.maxDD),money(r.expectancy),r.pass?"REVIEW PASS":"NOT PASSED"];cells.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===3||i===8)td.className=i===3?(r.net>=0?"good":"bad"):(r.pass?"good":"bad");tr.appendChild(td)});body.appendChild(tr)});const top=sorted[0];$("topnet").textContent=money(top.net);$("topnet").className=top.net>=0?"good":"bad"}
 
 const agentInfo={
  research:{title:"Research Director",task:"Coordinates the research queue, tracks hypotheses, and compares results from the specialist workstations.",market:"All markets",capability:"Prototype role only. It does not independently generate or launch experiments yet."},
