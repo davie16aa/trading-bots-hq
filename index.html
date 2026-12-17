@@ -1,0 +1,184 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Bots HQ</title>
+<style>
+:root{--bg:#09111f;--panel:#111e31;--panel2:#182943;--line:#2b405d;--text:#edf4ff;--muted:#91a6c2;--cyan:#50d8e8;--green:#52d6a0;--red:#ff7185;--gold:#f3c66b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
+header{padding:18px 24px;background:#0c1728;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:19px;margin:0}.muted{color:var(--muted)}
+main{max-width:1400px;margin:auto;padding:22px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}
+button{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:bold}
+button:hover{border-color:var(--cyan)}
+.primary{background:#147e91;border-color:#39c4d5}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:15px}
+.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.metric span{color:var(--muted);font-size:11px}.metric strong{display:block;font-size:25px;margin-top:9px}
+.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
+.panel{margin-bottom:14px}.panel h3{font-size:14px;margin:0 0 14px}
+.floor{background:#0d192b;border:1px solid var(--line);padding:14px;border-radius:10px}
+.floorgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.agent{padding:13px;border:1px solid var(--line);background:#14243a;border-radius:10px;cursor:pointer;min-height:125px}
+.agent:hover,.agent.selected{border-color:var(--cyan);background:#1a314d}
+.avatar{font-size:26px;margin-bottom:10px}.agent b{display:block;font-size:12px}.agent small{display:block;color:var(--muted);margin-top:6px}
+.status{color:var(--green);font-size:10px;margin-top:10px}
+.detail{padding:14px;background:#0b1728;border:1px solid var(--line);border-radius:9px;margin-top:12px;line-height:1.6}
+.market{display:inline-block;padding:8px 10px;background:#0d1c30;border:1px solid var(--line);border-radius:7px;margin:3px;font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{text-align:left;padding:11px 7px;border-bottom:1px solid var(--line)}
+th{color:var(--muted)}
+.feed{display:grid;gap:12px;font-size:12px}
+.event{border-left:2px solid var(--cyan);padding-left:10px;line-height:1.5}
+.good{color:var(--green)}.bad{color:var(--red)}
+.warning{padding:12px;border:1px solid #705a31;background:#302715;color:#f2d99d;border-radius:9px;font-size:11px;line-height:1.5;margin-top:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){main{padding:12px}.floorgrid{grid-template-columns:repeat(2,1fr)}header{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>⚡ TRADING BOTS HQ</h1><small class="muted">COLLABORATIVE QUANTITATIVE OPERATIONS</small></div>
+ <span class="good" id="state">● PAPER MODE · PAUSED</span>
+</header>
+<main>
+<div class="top">
+ <div><div class="muted">COMMAND CENTER / VERSION 0.1</div><h2>Trading Operations</h2><small class="muted">ES · NQ · GOLD · MICRO GOLD</small></div>
+ <div><button onclick="reset()">Reset</button> <button class="primary" onclick="toggle()" id="toggle">Start simulation</button></div>
+</div>
+
+<div class="metrics">
+ <div class="metric"><span>SIMULATED EQUITY</span><strong id="equity">$50,000</strong></div>
+ <div class="metric"><span>REALIZED P/L</span><strong id="pnl">$0.00</strong></div>
+ <div class="metric"><span>CLOSED EVENTS</span><strong id="count">0</strong></div>
+ <div class="metric"><span>ACTIVE AGENTS</span><strong id="agents">0 / 6</strong></div>
+</div>
+
+<div class="layout">
+<div>
+ <section class="panel">
+  <h3>🏢 Virtual Office · Trading Floor</h3>
+  <div class="floor">
+   <div class="floorgrid" id="floor"></div>
+   <div class="detail" id="detail"><b>Chief Coordinator</b><br>Coordinates the trading specialists and routes proposals through risk management.</div>
+  </div>
+ </section>
+ <section class="panel">
+  <h3>📒 Paper Trading Ledger</h3>
+  <div style="overflow-x:auto">
+  <table><thead><tr><th>TIME</th><th>MARKET</th><th>STRATEGY</th><th>DECISION</th><th>P/L</th></tr></thead>
+  <tbody id="ledger"><tr><td colspan="5" class="muted">No simulated trades yet.</td></tr></tbody></table>
+  </div>
+ </section>
+</div>
+<div>
+ <section class="panel">
+  <h3>📊 Market Coverage</h3>
+  <span class="market">ES · E-mini S&P</span>
+  <span class="market">NQ · E-mini Nasdaq</span>
+  <span class="market">GC · Gold</span>
+  <span class="market">MGC · Micro Gold</span>
+  <div class="warning">Simulation only. No live data, broker connection, or real orders. Generated results are not evidence of strategy profitability.</div>
+ </section>
+ <section class="panel">
+  <h3>🤝 Collaborative Signal Pipeline</h3>
+  <div class="feed" id="pipeline">
+   <div class="event">Market specialists scan for opportunities.</div>
+   <div class="event">Coordinator reviews proposed setups.</div>
+   <div class="event">Risk manager approves or rejects proposals.</div>
+   <div class="event">Paper engine records simulated outcomes.</div>
+  </div>
+ </section>
+ <section class="panel">
+  <h3>📡 System Activity</h3>
+  <div class="feed" id="activity">HQ initialized. Waiting for instructions.</div>
+ </section>
+</div>
+</div>
+</main>
+<script>
+const staff=[
+["🧭","Chief Coordinator","Operations","Coordinates all market specialists and reviews competing signals."],
+["📊","ES Specialist","E-mini S&P","Researches ES absorption, exhaustion and higher-timeframe order flow."],
+["⚡","NQ Specialist","E-mini Nasdaq","Researches NQ breakouts, pullbacks and momentum."],
+["🥇","Gold Specialist","GC / MGC","Researches Gold reversals, continuation and contract-specific sizing."],
+["🛡️","Risk Manager","Portfolio risk","Checks exposure, stops, position size and daily risk limits."],
+["📈","Performance Analyst","Analytics","Measures expectancy, drawdown, win rate and consistency."]
+];
+let running=false,balance=50000,profit=0,count=0,interval=null;
+const names=["ES Absorption","NQ Pullback","Gold Reversal","Micro Gold Trend"];
+const symbols=["ES","NQ","GC","MGC"];
+const floor=document.getElementById("floor");
+staff.forEach((s,i)=>{
+ let el=document.createElement("div");
+ el.className="agent"+(i===0?" selected":"");
+ el.innerHTML=`<div class="avatar">${s[0]}</div><b>${s[1]}</b><small>${s[2]}</small><div class="status">● STANDING BY</div>`;
+ el.onclick=()=>{
+ document.querySelectorAll(".agent").forEach(x=>x.classList.remove("selected"));
+ el.classList.add("selected");
+ document.getElementById("detail").innerHTML=`<b>${s[0]} ${s[1]} · ${s[2]}</b><br>${s[3]}`;
+ };
+ floor.appendChild(el);
+});
+function log(message){
+ let a=document.getElementById("activity");
+ let item=document.createElement("div");
+ item.className="event";
+ item.textContent=new Date().toLocaleTimeString()+" — "+message;
+ a.prepend(item);
+ while(a.children.length>7)a.lastChild.remove();
+}
+function fmt(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
+function tick(){
+ const idx=Math.floor(Math.random()*4);
+ const symbol=symbols[idx],strategy=names[idx];
+ const accepted=Math.random()>.3;
+ const result=accepted?(Math.random()-.43)*250:0;
+ if(accepted){profit+=result;balance+=result;count++}
+ document.getElementById("equity").textContent=fmt(balance);
+ document.getElementById("pnl").textContent=fmt(profit);
+ document.getElementById("pnl").className=profit>=0?"good":"bad";
+ document.getElementById("count").textContent=count;
+ const row=document.createElement("tr");
+ row.innerHTML=`<td>${new Date().toLocaleTimeString()}</td><td>${symbol}</td><td>${strategy}</td><td>${accepted?"Risk approved":"Rejected"}</td><td class="${result>=0?"good":"bad"}">${accepted?fmt(result):"—"}</td>`;
+ const ledger=document.getElementById("ledger");
+ if(count===1&&ledger.children.length===1&&ledger.textContent.includes("No simulated"))ledger.innerHTML="";
+ ledger.prepend(row);
+ while(ledger.children.length>15)ledger.lastChild.remove();
+ document.getElementById("pipeline").innerHTML=`
+ <div class="event">${symbol} specialist submitted a candidate setup.</div>
+ <div class="event">Coordinator completed proposal review.</div>
+ <div class="event">${accepted?"Risk manager approved paper execution.":"Risk manager rejected the proposal."}</div>
+ <div class="event">Performance analyst logged ${accepted?fmt(result):"the rejected setup"}.</div>`;
+ log(symbol+" desk: "+(accepted?"paper event recorded.":"proposal rejected by risk."));
+}
+function toggle(){
+ running=!running;
+ document.getElementById("toggle").textContent=running?"Pause simulation":"Start simulation";
+ document.getElementById("state").textContent=running?"● PAPER MODE · RUNNING":"● PAPER MODE · PAUSED";
+ document.getElementById("agents").textContent=running?"6 / 6":"0 / 6";
+ document.querySelectorAll(".status").forEach(s=>s.textContent=running?"● ACTIVE":"● STANDING BY");
+ if(interval)clearInterval(interval);
+ if(running){log("Simulation started. Events are randomly generated demo data.");interval=setInterval(tick,3500)}
+ else log("Simulation paused.");
+}
+function reset(){
+ if(interval)clearInterval(interval);
+ running=false;balance=50000;profit=0;count=0;
+ document.getElementById("equity").textContent="$50,000.00";
+ document.getElementById("pnl").textContent="$0.00";
+ document.getElementById("count").textContent="0";
+ document.getElementById("agents").textContent="0 / 6";
+ document.getElementById("ledger").innerHTML='<tr><td colspan="5" class="muted">No simulated trades yet.</td></tr>';
+ document.getElementById("toggle").textContent="Start simulation";
+ document.getElementById("state").textContent="● PAPER MODE · PAUSED";
+ document.querySelectorAll(".status").forEach(s=>s.textContent="● STANDING BY");
+ log("Simulation reset.");
+}
+</script>
+</body>
+</html>
