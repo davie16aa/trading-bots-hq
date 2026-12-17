@@ -179,7 +179,46 @@
 <div class="info">This first engine supports OHLCV-based strategies. True footprint, bid/ask delta, absorption, order-book and volume-at-price strategies need tick or depth data; those will be added through separate data adapters rather than pretending candles contain order flow.</div>
 </section>
 <section class="panel wide">
-<h3>4 · Experiment Results & Leaderboard</h3>
+<h3>4 · Expanded Strategy Universe</h3>
+<div class="info">Research coverage is being expanded beyond the original indicator set. Each family must have explicit entry/exit rules, costs, risk limits, and independent validation. A strategy being listed here does not mean it is already implemented or profitable.</div>
+<div class="gridcards">
+<div class="agent">📈 <b>Trend & momentum</b><small>EMA/SMA crosses, MACD, ADX/DMI, Donchian, Supertrend, parabolic SAR, momentum breakout, opening-range breakout, volatility expansion, trend pullbacks.</small></div>
+<div class="agent">↩️ <b>Mean reversion</b><small>RSI, Stochastic, Bollinger, Keltner, z-score, VWAP deviation, anchored VWAP, failed breakouts, range rotation, return-to-value.</small></div>
+<div class="agent">🧭 <b>Market structure</b><small>Prior-day/week highs and lows, overnight range, opening range, value-area levels, POC migration, gaps, pivots, support/resistance confluence.</small></div>
+<div class="agent">🧮 <b>Statistical & relative value</b><small>Pairs trading, cointegration, spread z-scores, intermarket divergence, lead/lag, beta/relative strength, calendar spreads, regime switching.</small></div>
+<div class="agent">🌪️ <b>Volatility research</b><small>ATR compression/expansion, realized-volatility forecasts, volatility breakouts, range contraction, volatility clustering, event-risk regimes.</small></div>
+<div class="agent">🧱 <b>Volume & order flow</b><small>Volume impulse, volume profile, delta, footprint imbalances, absorption, cumulative delta, liquidity sweeps, book pressure. Requires suitable volume-at-price, tick, or depth data.</small></div>
+<div class="agent">🕒 <b>Time & seasonality</b><small>Time-of-day effects, weekday/month effects, session transitions, overnight vs RTH, opening/closing behavior, scheduled-event windows.</small></div>
+<div class="agent">🧠 <b>Adaptive & ensemble models</b><small>Regime classifiers, multi-factor scoring, strategy voting, dynamic allocation, walk-forward parameter selection, portfolio-level risk controls.</small></div>
+</div>
+</section>
+<section class="panel wide" id="optionsResearch">
+<h3>5 · Options Strategy Research Desk</h3>
+<div class="info">Options are now part of the research mandate. The current saved datasets contain underlying 5-minute OHLCV—not historical option chains—so this desk defines and screens hypotheses, but does not fabricate option P/L or pretend an underlying-futures backtest is an options backtest. Proper options testing needs historical contract-level quotes (bid/ask), strikes, expirations, implied volatility, and preferably Greeks and open interest.</div>
+<div class="gridcards">
+<div class="agent">↗️ <b>Directional long premium</b><small>Long calls / puts; debit verticals; diagonals. Test when directional conviction is high and implied volatility is not excessively expensive.</small></div>
+<div class="agent">↘️ <b>Directional short premium</b><small>Put credit spreads, call credit spreads, risk-defined verticals. Require a clear thesis, defined max loss, and volatility/skew checks.</small></div>
+<div class="agent">⚡ <b>Long volatility</b><small>Long straddles, strangles, calendars around catalysts, and backspreads. Compare implied move with forecast realized move; include theta and spread costs.</small></div>
+<div class="agent">🕊️ <b>Short volatility / range</b><small>Iron condors, iron butterflies, short strangles/straddles (research only), butterflies, and condors. Require IV premium, tail-risk limits, and stress tests.</small></div>
+<div class="agent">📅 <b>Term structure & skew</b><small>Calendar spreads, diagonal spreads, time spreads, put/call skew, risk reversals, and volatility term-structure trades.</small></div>
+<div class="agent">🧩 <b>Advanced structures</b><small>Broken-wing butterflies, ratio spreads, backspreads, jade lizards, collars, synthetic positions, and delta-hedged option packages.</small></div>
+</div>
+<div class="row"><button id="optionsChecklist" class="primary">Show options data & test requirements</button><span id="optionsStatus" class="muted">No option-chain data connected</span></div>
+<div id="optionsRequirements" class="info" hidden>
+<b>Required before an options strategy can receive a performance score:</b>
+<ul>
+<li>Historical option-chain snapshots for each timestamp, including expired contracts (avoid survivorship bias).</li>
+<li>Contract identity, underlying, call/put, strike, expiration, multiplier, and exercise/settlement style.</li>
+<li>Bid and ask quotes, volume, and open interest; simulate fills at conservative executable prices, not idealized midpoints.</li>
+<li>Implied volatility and Greeks (at minimum delta, gamma, theta, vega), plus underlying prices.</li>
+<li>Expiration, assignment/exercise, early-close, margin, commissions, and slippage rules.</li>
+<li>Separate train / validation / untouched holdout, walk-forward tests, and volatility-regime stress tests.</li>
+</ul>
+We can still create conditional paper trade ideas from futures signals now, but they must be labeled unpriced and unbacktested until matching option-chain history is available.
+</div>
+</section>
+<section class="panel wide">
+<h3>6 · Experiment Results & Leaderboard</h3>
 <div class="scroll"><table><thead><tr><th>Strategy</th><th>Market</th><th>Contract</th><th>Trades Train</th><th>Trades Validation</th><th>Trades Holdout</th><th>Signals Holdout</th><th>Skipped: risk</th><th>Net Validation</th><th>PF Validation</th><th>Net Holdout</th><th>Win % Holdout</th><th>PF Holdout</th><th>Max DD Holdout</th><th>Expectancy Holdout</th><th>Review</th></tr></thead><tbody id="results"><tr><td colspan="16" class="empty">No experiments yet. Import data or load the synthetic demo dataset.</td></tr></tbody></table></div>
 </section>
 <section class="panel">
@@ -580,6 +619,14 @@ $("scanDiscrepancies").addEventListener("click",scanDiscrepancies);
 
 const diagnosticButton=$("runDiagnostics");if(diagnosticButton){diagnosticButton.addEventListener("click",()=>{try{window.runDiagnostics()}catch(error){$("diagnosticStatus").textContent="Diagnostic error";$("diagnosticSummary").textContent=error.message;console.error(error)}})}
 
+const optionsChecklist=$("optionsChecklist");
+if(optionsChecklist){optionsChecklist.addEventListener("click",()=>{
+ const box=$("optionsRequirements"),open=box.hidden;
+ box.hidden=!open;
+ optionsChecklist.textContent=open?"Hide options data & test requirements":"Show options data & test requirements";
+ $("optionsStatus").textContent=open?"Requirements displayed · no option-chain history connected":"No option-chain data connected";
+ log("Options research desk: historical chain, bid/ask, IV and Greeks required for valid options P/L testing.");
+})}
 restoreDatasetLocally();
 log("Research Lab ready. Import a real OHLCV CSV to begin historical testing.");syncFloor();
 </script></body></html>
