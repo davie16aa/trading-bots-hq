@@ -196,6 +196,42 @@ const $=id=>document.getElementById(id);
 function log(s){const el=$("log"),line=document.createElement("div");line.style.padding="7px 0";line.style.borderBottom="1px solid #2b405d";line.textContent=new Date().toLocaleTimeString()+" — "+s;if(el.classList.contains("empty")){el.classList.remove("empty");el.textContent=""}el.prepend(line);while(el.children.length>30)el.lastChild.remove()}
 function syncFloor(){const n=barsData.length.toLocaleString();["wall-bars","side-bars"].forEach(id=>$(id).textContent=n);["wall-tests","side-tests"].forEach(id=>$(id).textContent=experimentCount);["wall-strategies","side-strategies"].forEach(id=>$(id).textContent=results.length);if(results.length){const best=results.slice().sort((a,b)=>b.net-a.net)[0];$("side-net").textContent=money(best.net);$("side-review").textContent=best.pass?"Meets initial review threshold":"Needs further review"}else{$("side-net").textContent="—";$("side-review").textContent="Awaiting a completed test"}}
 function updateData(){ $("bars").textContent=barsData.length.toLocaleString();$("dataStatus").textContent=barsData.length?barsData.length.toLocaleString()+" bars loaded · "+(dataSource==="csv"?"CSV import":dataSource==="api"?"public API import":"synthetic demo"):"No market data loaded";$("range").textContent=barsData.length?(barsData[0].time+" → "+barsData[barsData.length-1].time):"";syncFloor()}
+function saveDatasetLocally(){
+ return new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){resolve(false);return}
+  const req=indexedDB.open("TradingBotsHQ",1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("datasets"))req.result.createObjectStore("datasets")};
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const db=req.result,tx=db.transaction("datasets","readwrite");
+   tx.objectStore("datasets").put({bars:barsData,source:dataSource,market:$("market").value,pointValue:$("pointValue").value,updatedAt:new Date().toISOString()},"active");
+   tx.oncomplete=()=>{db.close();resolve(true)};
+   tx.onerror=()=>{db.close();reject(tx.error)};
+  };
+ });
+}
+function restoreDatasetLocally(){
+ if(!("indexedDB" in window))return;
+ const req=indexedDB.open("TradingBotsHQ",1);
+ req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("datasets"))req.result.createObjectStore("datasets")};
+ req.onsuccess=()=>{
+  const db=req.result,tx=db.transaction("datasets","readonly"),get=tx.objectStore("datasets").get("active");
+  get.onsuccess=()=>{
+   const saved=get.result;
+   if(saved&&Array.isArray(saved.bars)&&saved.bars.length&&!barsData.length){
+    barsData=saved.bars;dataSource=saved.source||"csv";
+    if(saved.market)$("market").value=saved.market;
+    if(saved.pointValue)$("pointValue").value=saved.pointValue;
+    updateData();
+    $("runStatus").textContent="Restored locally saved dataset";
+    $("diagnosticStatus").textContent="Saved dataset restored · run diagnostics";
+    log("Restored "+barsData.length.toLocaleString()+" bars from this browser's private local storage.");
+   }
+   db.close();
+  };
+  get.onerror=()=>db.close();
+ };
+}
 function parseTimestamp(value){if(typeof value==="number"||/^\\d{10,13}$/.test(String(value).trim())){const n=Number(value);return n<1e12?n*1000:n}return Date.parse(value)}
 function checkFiveMinuteBars(a){const ts=a.map(x=>parseTimestamp(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}
 function parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","datetime_utc","date","time","time_unix","unix","epoch"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>{const x=parseTimestamp(a.time),y=parseTimestamp(b.time);return Number.isFinite(x)&&Number.isFinite(y)?x-y:String(a.time).localeCompare(String(b.time))})}
@@ -229,7 +265,7 @@ async function autoFetchMarket(){
   if(raw.length<100)throw new Error("The API returned fewer than 100 usable minute bars.");
   const five=aggregateToFiveMinutes(raw);
   if(five.length<100)throw new Error("Could not form enough complete 5-minute bars from the response.");
-  barsData=five;dataSource="api";$("pointValue").value=market==="ES"?50:20;updateData();
+  barsData=five;dataSource="api";$("pointValue").value=market==="ES"?50:20;updateData();saveDatasetLocally().catch(err=>log("Local dataset save failed: "+err.message));
   $("dataStatus").textContent=five.length.toLocaleString()+" 5-minute bars loaded · public API · "+checkFiveMinuteBars(five);
   $("runStatus").textContent="Ready to test";$("apiStatus").textContent="Loaded "+raw.length.toLocaleString()+" one-minute bars → "+five.length.toLocaleString()+" complete 5-minute bars.";
   log("Auto-fetched "+market+" 1-minute bars from public API and aggregated them into "+five.length+" complete 5-minute bars. Verify source coverage before research.");
@@ -239,10 +275,10 @@ async function autoFetchMarket(){
  }finally{$("autoFetch").disabled=false}
 }
 $("autoFetch").addEventListener("click",autoFetchMarket);
-$("csv").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{barsData=parseCSV(await f.text());dataSource="csv";updateData();const intervalMsg=checkFiveMinuteBars(barsData);if(intervalMsg)$("dataStatus").textContent+=" · "+intervalMsg;log("Imported "+f.name+" with "+barsData.length+" valid bars. Verify instrument, timeframe and session coverage.");$("runStatus").textContent="Ready to test"}catch(err){alert(err.message)}e.target.value=""});
+$("csv").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{barsData=parseCSV(await f.text());dataSource="csv";updateData();saveDatasetLocally().then(ok=>{if(ok)log("Dataset saved locally in this browser for future visits.")}).catch(err=>log("Local dataset save failed: "+err.message));const intervalMsg=checkFiveMinuteBars(barsData);if(intervalMsg)$("dataStatus").textContent+=" · "+intervalMsg;log("Imported "+f.name+" with "+barsData.length+" valid bars. Verify instrument, timeframe and session coverage.");$("runStatus").textContent="Ready to test"}catch(err){alert(err.message)}e.target.value=""});
 function demoData(){let p=5000,arr=[],day=1;for(let i=0;i<1800;i++){const drift=Math.sin(i/37)*.32+(i%230<115?.035:-.025);const o=p,c=o+drift+(Math.sin(i*1.71)*1.2),h=Math.max(o,c)+.3+Math.abs(Math.sin(i*.73))*.7,l=Math.min(o,c)-.3-Math.abs(Math.cos(i*.61))*.7;p=c;arr.push({time:"DemoDay"+String(Math.floor(i/390)).padStart(2,"0")+"-"+String(i%390).padStart(3,"0"),open:o,high:h,low:l,close:c,volume:1000+Math.round(Math.abs(Math.sin(i))*700)})}barsData=arr;dataSource="demo";updateData();log("Loaded synthetic demo series. Results only confirm engine operation, not strategy edge.");$("runStatus").textContent="Demo data ready"}
 $("demo").onclick=demoData;
-$("clear").onclick=()=>{barsData=[];dataSource="none";results=[];experimentCount=0;updateData();render();$("experiments").textContent="0";$("tested").textContent="0";$("topnet").textContent="—";$("runStatus").textContent="Waiting for data";$("log").textContent="Data cleared."; $("log").className="empty";syncFloor()};
+$("clear").onclick=()=>{barsData=[];dataSource="none";if("indexedDB" in window){const q=indexedDB.open("TradingBotsHQ",1);q.onsuccess=()=>{const db=q.result;if(db.objectStoreNames.contains("datasets"))db.transaction("datasets","readwrite").objectStore("datasets").delete("active");db.close()}}results=[];experimentCount=0;updateData();render();$("experiments").textContent="0";$("tested").textContent="0";$("topnet").textContent="—";$("runStatus").textContent="Waiting for data";$("log").textContent="Data cleared."; $("log").className="empty";syncFloor()};
 function sma(a,i,n,key="close"){if(i<n-1)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j][key];return s/n}
 function atr(a,i,n=14){if(i<n)return null;let s=0;for(let j=i-n+1;j<=i;j++){const prev=a[j-1]?.close??a[j].close;s+=Math.max(a[j].high-a[j].low,Math.abs(a[j].high-prev),Math.abs(a[j].low-prev))}return s/n}
 function rsi(a,i,n=14){if(i<n)return null;let up=0,dn=0;for(let j=i-n+1;j<=i;j++){const d=a[j].close-a[j-1].close;if(d>0)up+=d;else dn-=d}if(dn===0)return 100;return 100-100/(1+(up/n)/(dn/n))}
@@ -319,8 +355,8 @@ function runDiagnostics(){
  const offGrid=valid.filter(x=>x.ms%300000!==0).length;
  add("5-minute clock alignment",offGrid===0,offGrid?offGrid+" timestamp(s) do not land on a 5-minute UTC boundary. Check source timezone/bar labeling.":"All timestamps align to 5-minute UTC boundaries.",offGrid?"warning":"");
  const gaps=diffs.filter(d=>d>450000);
- const biggest=diffs.length?Math.max(...diffs):0;
- add("Time gaps",gaps.length===0,gaps.length?gaps.length+" gaps exceed 7.5 minutes; largest gap "+(biggest/60000).toFixed(1)+" minutes. Session closures and holidays can be normal.":"No gaps larger than 7.5 minutes.");
+ const biggest=diffs.reduce((m,d)=>Math.max(m,d),0);
+ add("Time gaps",gaps.length===0,gaps.length?gaps.length+" gaps exceed 7.5 minutes; largest gap "+(biggest/60000).toFixed(1)+" minutes. Overnight, weekend and holiday closures may explain these.":"No gaps larger than 7.5 minutes.",gaps.length?"warning":"");
  const dateSpan=valid.length?new Date(Math.min(...ts)).toISOString()+" → "+new Date(Math.max(...ts)).toISOString():"Unavailable";
  add("Dataset coverage",valid.length===rows.length,rows.length.toLocaleString()+" rows; "+valid.length.toLocaleString()+" valid timestamps. "+dateSpan);
  const resultRows=out.map(x=>'<tr><td>'+x.name+'</td><td class="'+(x.ok?'good':'bad')+'">'+(x.ok?'PASS':(x.level==='warning'?'CHECK':'FAIL'))+'</td><td>'+x.detail.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</td></tr>').join("");
@@ -333,5 +369,6 @@ function runDiagnostics(){
 }
 $("runDiagnostics").addEventListener("click",runDiagnostics);
 
+restoreDatasetLocally();
 log("Research Lab ready. Import a real OHLCV CSV to begin historical testing.");syncFloor();
 </script></body></html>
