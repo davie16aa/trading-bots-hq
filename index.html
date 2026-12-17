@@ -357,7 +357,7 @@ window.runDiagnostics=function runDiagnostics(){
  const gaps=diffs.filter(d=>d>450000);
  const biggest=diffs.reduce((m,d)=>Math.max(m,d),0);
  add("Time gaps",gaps.length===0,gaps.length?gaps.length+" gaps exceed 7.5 minutes; largest gap "+(biggest/60000).toFixed(1)+" minutes. Overnight, weekend and holiday closures may explain these.":"No gaps larger than 7.5 minutes.",gaps.length?"warning":"");
- const dateSpan=valid.length?new Date(Math.min(...ts)).toISOString()+" → "+new Date(Math.max(...ts)).toISOString():"Unavailable";
+ let minTs=Infinity,maxTs=-Infinity;for(const value of ts){if(value<minTs)minTs=value;if(value>maxTs)maxTs=value}const dateSpan=valid.length?new Date(minTs).toISOString()+" → "+new Date(maxTs).toISOString():"Unavailable";
  add("Dataset coverage",valid.length===rows.length,rows.length.toLocaleString()+" rows; "+valid.length.toLocaleString()+" valid timestamps. "+dateSpan);
  const resultRows=out.map(x=>'<tr><td>'+x.name+'</td><td class="'+(x.ok?'good':'bad')+'">'+(x.ok?'PASS':(x.level==='warning'?'CHECK':'FAIL'))+'</td><td>'+x.detail.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</td></tr>').join("");
  $("diagnosticRows").innerHTML=resultRows;
