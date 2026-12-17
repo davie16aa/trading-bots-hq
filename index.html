@@ -161,6 +161,7 @@
 <label class="field">Slippage (points / side)<input id="slippage" type="number" value="0.25" min="0" step="0.01"></label>
 <label class="field">Risk budget ($ / trade)<input id="risk" type="number" value="200" min="1" step="10"></label>
 </div>
+<div class="info"><b>Validation protocol:</b> Data is split chronologically into 60% training, 20% validation and a final 20% holdout. The holdout is reported separately and should only be consulted after candidate selection. A strategy is marked validated only when both validation and holdout have at least 30 trades, positive net P&amp;L, PF ≥ 1.20 and drawdown below 20× the configured per-trade risk. Re-running variants on the same dataset still exposes the holdout to repeated selection; use a fresh unseen date range for final confirmation.</div>
 <div class="info">Engine assumptions: signals are calculated on completed bars and entered at the next bar open. Stop/target exits use OHLC ranges; if both are touched in one bar, the stop is assumed first (conservative). One position at a time per strategy. Costs are deducted from every round trip. Standard and micro commissions are separate editable assumptions; replace them with your broker’s actual all-in per-side fees. Micro commission defaults to $1.00 as a placeholder, not a verified broker rate.</div>
 <div class="row"><button id="run" class="primary">Run full experiment suite</button><span id="runStatus" class="muted">Waiting for data</span></div><div class="progress"><span id="progress"></span></div>
 </section>
@@ -178,7 +179,7 @@
 </section>
 <section class="panel wide">
 <h3>4 · Experiment Results & Leaderboard</h3>
-<div class="scroll"><table><thead><tr><th>Strategy</th><th>Market</th><th>Contract</th><th>Trades OOS</th><th>Trades IS</th><th>Signals OOS</th><th>Skipped: risk</th><th>Net OOS</th><th>Win %</th><th>Profit factor</th><th>Max DD</th><th>Expectancy</th><th>Review</th></tr></thead><tbody id="results"><tr><td colspan="13" class="empty">No experiments yet. Import data or load the synthetic demo dataset.</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Strategy</th><th>Market</th><th>Contract</th><th>Trades Train</th><th>Trades Validation</th><th>Trades Holdout</th><th>Signals Holdout</th><th>Skipped: risk</th><th>Net Validation</th><th>PF Validation</th><th>Net Holdout</th><th>Win % Holdout</th><th>PF Holdout</th><th>Max DD Holdout</th><th>Expectancy Holdout</th><th>Review</th></tr></thead><tbody id="results"><tr><td colspan="16" class="empty">No experiments yet. Import data or load the synthetic demo dataset.</td></tr></tbody></table></div>
 </section>
 <section class="panel">
 <h3>5 · Collaborative Research Agents</h3>
@@ -375,8 +376,8 @@ if(type==="Range Breakout"){
 if(type==="RSI Reversion"){const x=rsi(a,i,param.period),y=rsi(a,i-1,param.period);if(x===null||y===null)return 0;return y<param.low&&x>=param.low?1:y>param.high&&x<=param.high?-1:0}
 if(type==="VWAP Reclaim"){const v=vwap(a,i),pv=vwap(a,i-1);let dir=prev.close<=pv&&b.close>v?1:prev.close>=pv&&b.close<v?-1:0;if(dir&&param.trend==="ema50"){const trend=ema(a,i,50);if(trend===null||(dir===1&&b.close<=trend)||(dir===-1&&b.close>=trend))return 0}return dir}return 0}
 function backtest(type,param,data,cfg){
- const split=Math.floor(data.length*.7);
- const warm=Math.max(param.slow||0,param.lookback||0,param.period||0,30)+2;
+ const trainEnd=Math.floor(data.length*.6),validationEnd=Math.floor(data.length*.8);
+ const warm=Math.max(param.slow||0,param.lookback||0,param.period||0,50)+2;
  function simulate(startIndex,endIndex){
   let pos=null,trades=[],equity=0,peak=0,maxDD=0,signals=0,riskSkips=0,instrumentUsed=cfg.market;
   const firstSignal=Math.max(warm,startIndex-1);
@@ -417,11 +418,19 @@ function backtest(type,param,data,cfg){
   }
   return {trades,equity,maxDD,signals,riskSkips,instrument:instrumentUsed};
  }
- const train=simulate(warm,split),test=simulate(split,data.length),oos=test.trades;
- const wins=oos.filter(t=>t.net>0),losses=oos.filter(t=>t.net<0);
- const net=oos.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);
- const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);
- const pass=oos.length>=30&&net>0&&pf>=1.2&&test.maxDD<cfg.risk*20;let review="CANDIDATE";if(oos.length===0)review=test.signals===0?"NO SIGNALS":test.riskSkips>0?"RISK BLOCKED":"NO COMPLETED TRADES";else if(oos.length<30)review="INSUFFICIENT SAMPLE";else if(net<=0||pf<1.2)review="FAILS PERFORMANCE";else if(test.maxDD>=cfg.risk*20)review="FAILS DRAWDOWN";return{type:type+(param.label?" · "+param.label:""),market:cfg.market,instrument:test.instrument,trades:oos.length,signals:test.signals,riskSkips:test.riskSkips,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:test.maxDD,expectancy:oos.length?net/oos.length:0,trainTrades:train.trades.length,pass,review};
+ const train=simulate(warm,trainEnd),validation=simulate(trainEnd,validationEnd),test=simulate(validationEnd,data.length),oos=test.trades,val=validation.trades;
+ const metrics=trades=>{const wins=trades.filter(t=>t.net>0),losses=trades.filter(t=>t.net<0),net=trades.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);return{net,pf:grossLoss?grossWin/grossLoss:(grossWin?Infinity:0),winRate:trades.length?wins.length/trades.length*100:0,expectancy:trades.length?net/trades.length:0}};
+ const vm=metrics(val),hm=metrics(oos);
+ const valOK=val.length>=30&&vm.net>0&&vm.pf>=1.2&&validation.maxDD<cfg.risk*20;
+ const holdoutOK=oos.length>=30&&hm.net>0&&hm.pf>=1.2&&test.maxDD<cfg.risk*20;
+ const pass=valOK&&holdoutOK;let review="HOLDOUT CANDIDATE";
+ if(oos.length===0)review=test.signals===0?"NO HOLDOUT SIGNALS":test.riskSkips>0?"RISK BLOCKED":"NO HOLDOUT TRADES";
+ else if(oos.length<30||val.length<30)review="INSUFFICIENT SAMPLE";
+ else if(!valOK&&!holdoutOK)review="VALIDATION + HOLDOUT FAIL";
+ else if(!valOK)review="VALIDATION FAIL";
+ else if(!holdoutOK)review="HOLDOUT FAIL";
+ else review="VALIDATED (RESEARCH ONLY)";
+ return{type:type+(param.label?" · "+param.label:""),market:cfg.market,instrument:test.instrument,trades:oos.length,signals:test.signals,riskSkips:test.riskSkips,net:hm.net,winRate:hm.winRate,pf:hm.pf,maxDD:test.maxDD,expectancy:hm.expectancy,trainTrades:train.trades.length,validationTrades:val.length,validationNet:vm.net,validationPF:vm.pf,pass,review};
 }
 async function runSuite(){
  const button=$("run"),status=$("runStatus");
@@ -448,7 +457,7 @@ async function runSuite(){
   const batch=[];let n=0;
   for(const [type,variants] of defs)for(const p of variants){batch.push(backtest(type,p,barsData,cfg));n++}
   results=batch;experimentCount++;render();$("experiments").textContent=experimentCount;$("tested").textContent=n;status.textContent="Completed "+n+" deterministic experiments";$("progress").style.width="100%";
-  log("Completed "+n+" strategy variants on "+cfg.market+". 70/30 chronological split; metrics shown are out-of-sample only.");
+  log("Completed "+n+" strategy variants on "+cfg.market+". 60/20/20 chronological train/validation/untouched holdout split. Validation and holdout metrics are reported separately.");
   log("Reviewer: results are candidates for further validation, not proof of future profitability.");
  }catch(error){
   console.error("Experiment suite failed:",error);status.textContent="Run failed: "+(error&&error.message?error.message:"unknown error");log("Experiment suite failed: "+(error&&error.message?error.message:"unknown error"));
@@ -456,7 +465,7 @@ async function runSuite(){
 }
 $("run").onclick=runSuite;
 function money(x){return (x<0?"-$":"$")+Math.abs(x).toFixed(2)}
-function render(){syncFloor();const body=$("results");body.innerHTML="";if(!results.length){body.innerHTML='<tr><td colspan="12" class="empty">No experiments yet.</td></tr>';return}const sorted=results.slice().sort((a,b)=>b.net-a.net);sorted.forEach(r=>{const tr=document.createElement("tr"),cells=[r.type,r.market,r.instrument||r.market,r.trades,r.trainTrades??0,r.signals??0,r.riskSkips??0,money(r.net),r.winRate.toFixed(1)+"%",r.pf===Infinity?"∞":r.pf.toFixed(2),money(r.maxDD),money(r.expectancy),r.review||"REVIEW"];cells.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===7||i===12)td.className=i===7?(r.net>=0?"good":"bad"):(r.pass?"good":"bad");tr.appendChild(td)});body.appendChild(tr)});const top=sorted[0];$("topnet").textContent=money(top.net);$("topnet").className=top.net>=0?"good":"bad"}
+function render(){syncFloor();const body=$("results");body.innerHTML="";if(!results.length){body.innerHTML='<tr><td colspan="12" class="empty">No experiments yet.</td></tr>';return}const sorted=results.slice().sort((a,b)=>b.net-a.net);sorted.forEach(r=>{const tr=document.createElement("tr"),cells=[r.type,r.market,r.instrument||r.market,r.trainTrades??0,r.validationTrades??0,r.trades,r.signals??0,r.riskSkips??0,money(r.validationNet??0),r.validationPF===Infinity?"∞":(r.validationPF??0).toFixed(2),money(r.net),r.winRate.toFixed(1)+"%",r.pf===Infinity?"∞":r.pf.toFixed(2),money(r.maxDD),money(r.expectancy),r.review||"REVIEW"];cells.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===7||i===12)td.className=i===7?(r.net>=0?"good":"bad"):(r.pass?"good":"bad");tr.appendChild(td)});body.appendChild(tr)});const top=sorted[0];$("topnet").textContent=money(top.net);$("topnet").className=top.net>=0?"good":"bad"}
 
 const agentInfo={
  research:{title:"Research Director",task:"Coordinates the research queue, tracks hypotheses, and compares results from the specialist workstations.",market:"All markets",capability:"Prototype role only. It does not independently generate or launch experiments yet."},
