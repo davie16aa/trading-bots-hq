@@ -1,184 +1,93 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trading Bots HQ</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Bots HQ — Research Lab</title>
 <style>
 :root{--bg:#09111f;--panel:#111e31;--panel2:#182943;--line:#2b405d;--text:#edf4ff;--muted:#91a6c2;--cyan:#50d8e8;--green:#52d6a0;--red:#ff7185;--gold:#f3c66b}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
-header{padding:18px 24px;background:#0c1728;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{font-size:19px;margin:0}.muted{color:var(--muted)}
-main{max-width:1400px;margin:auto;padding:22px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}
-button{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:bold}
-button:hover{border-color:var(--cyan)}
-.primary{background:#147e91;border-color:#39c4d5}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:15px}
-.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
-.metric span{color:var(--muted);font-size:11px}.metric strong{display:block;font-size:25px;margin-top:9px}
-.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
-.panel{margin-bottom:14px}.panel h3{font-size:14px;margin:0 0 14px}
-.floor{background:#0d192b;border:1px solid var(--line);padding:14px;border-radius:10px}
-.floorgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.agent{padding:13px;border:1px solid var(--line);background:#14243a;border-radius:10px;cursor:pointer;min-height:125px}
-.agent:hover,.agent.selected{border-color:var(--cyan);background:#1a314d}
-.avatar{font-size:26px;margin-bottom:10px}.agent b{display:block;font-size:12px}.agent small{display:block;color:var(--muted);margin-top:6px}
-.status{color:var(--green);font-size:10px;margin-top:10px}
-.detail{padding:14px;background:#0b1728;border:1px solid var(--line);border-radius:9px;margin-top:12px;line-height:1.6}
-.market{display:inline-block;padding:8px 10px;background:#0d1c30;border:1px solid var(--line);border-radius:7px;margin:3px;font-size:11px}
-table{width:100%;border-collapse:collapse;font-size:12px}
-td,th{text-align:left;padding:11px 7px;border-bottom:1px solid var(--line)}
-th{color:var(--muted)}
-.feed{display:grid;gap:12px;font-size:12px}
-.event{border-left:2px solid var(--cyan);padding-left:10px;line-height:1.5}
-.good{color:var(--green)}.bad{color:var(--red)}
-.warning{padding:12px;border:1px solid #705a31;background:#302715;color:#f2d99d;border-radius:9px;font-size:11px;line-height:1.5;margin-top:12px}
-@media(max-width:850px){.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:520px){main{padding:12px}.floorgrid{grid-template-columns:repeat(2,1fr)}header{padding:14px}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}header{padding:18px 24px;background:#0c1728;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:19px;margin:0}h2{font-size:22px;margin:7px 0}h3{font-size:14px;margin:0 0 14px}.muted{color:var(--muted)}main{max-width:1500px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:18px}button,.filebtn{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:bold}button:hover,.filebtn:hover{border-color:var(--cyan)}.primary{background:#147e91;border-color:#39c4d5}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:15px}.metric,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}.metric span{color:var(--muted);font-size:11px}.metric strong{display:block;font-size:24px;margin-top:9px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}.panel{margin-bottom:14px}.wide{grid-column:1/-1}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.field{display:grid;gap:5px;color:var(--muted);font-size:11px}input,select{background:#0b1728;color:var(--text);border:1px solid var(--line);padding:9px;border-radius:7px;max-width:100%}input[type=file]{display:none}.filebtn{display:inline-block}.status{font-size:11px;color:var(--green)}.warning{padding:12px;border:1px solid #705a31;background:#302715;color:#f2d99d;border-radius:9px;font-size:11px;line-height:1.5;margin-top:12px}.info{padding:11px;background:#0b1728;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;line-height:1.5;margin:10px 0}.gridcards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.agent{padding:12px;border:1px solid var(--line);background:#14243a;border-radius:9px;min-height:95px}.agent b{display:block;margin:5px 0}.agent small{color:var(--muted);line-height:1.4}.pill{display:inline-block;padding:5px 8px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:10px;margin:2px}table{width:100%;border-collapse:collapse;font-size:12px;min-width:650px}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}.scroll{overflow:auto}.good{color:var(--green)}.bad{color:var(--red)}.empty{color:var(--muted);padding:16px 4px;font-size:12px}.progress{height:7px;background:#0b1728;border-radius:8px;overflow:hidden;margin-top:8px}.progress span{display:block;height:100%;background:var(--cyan);width:0}@media(max-width:900px){.layout{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}.wide{grid-column:auto}}@media(max-width:550px){main{padding:12px}.gridcards{grid-template-columns:1fr}.metrics{gap:8px}.metric strong{font-size:20px}}
 </style>
 </head>
 <body>
-<header>
- <div><h1>⚡ TRADING BOTS HQ</h1><small class="muted">COLLABORATIVE QUANTITATIVE OPERATIONS</small></div>
- <span class="good" id="state">● PAPER MODE · PAUSED</span>
-</header>
+<header><div><h1>⚡ TRADING BOTS HQ</h1><small class="muted">COLLABORATIVE QUANTITATIVE RESEARCH</small></div><span class="status" id="mode">● PAPER / RESEARCH ONLY</span></header>
 <main>
-<div class="top">
- <div><div class="muted">COMMAND CENTER / VERSION 0.1</div><h2>Trading Operations</h2><small class="muted">ES · NQ · GOLD · MICRO GOLD</small></div>
- <div><button onclick="reset()">Reset</button> <button class="primary" onclick="toggle()" id="toggle">Start simulation</button></div>
-</div>
-
+<div class="top"><div><div class="muted">COMMAND CENTER / VERSION 0.2</div><h2>Strategy Research Lab</h2><small class="muted">ES · NQ · GC · MGC · CSV-DRIVEN HISTORICAL TESTING</small></div><div class="row"><button id="demo" class="primary">Load demo dataset</button><button id="clear">Clear data</button></div></div>
 <div class="metrics">
- <div class="metric"><span>SIMULATED EQUITY</span><strong id="equity">$50,000</strong></div>
- <div class="metric"><span>REALIZED P/L</span><strong id="pnl">$0.00</strong></div>
- <div class="metric"><span>CLOSED EVENTS</span><strong id="count">0</strong></div>
- <div class="metric"><span>ACTIVE AGENTS</span><strong id="agents">0 / 6</strong></div>
+<div class="metric"><span>DATA BARS LOADED</span><strong id="bars">0</strong></div><div class="metric"><span>EXPERIMENTS RUN</span><strong id="experiments">0</strong></div><div class="metric"><span>STRATEGIES TESTED</span><strong id="tested">0</strong></div><div class="metric"><span>TOP OUT-OF-SAMPLE NET</span><strong id="topnet">—</strong></div>
 </div>
-
 <div class="layout">
-<div>
- <section class="panel">
-  <h3>🏢 Virtual Office · Trading Floor</h3>
-  <div class="floor">
-   <div class="floorgrid" id="floor"></div>
-   <div class="detail" id="detail"><b>Chief Coordinator</b><br>Coordinates the trading specialists and routes proposals through risk management.</div>
-  </div>
- </section>
- <section class="panel">
-  <h3>📒 Paper Trading Ledger</h3>
-  <div style="overflow-x:auto">
-  <table><thead><tr><th>TIME</th><th>MARKET</th><th>STRATEGY</th><th>DECISION</th><th>P/L</th></tr></thead>
-  <tbody id="ledger"><tr><td colspan="5" class="muted">No simulated trades yet.</td></tr></tbody></table>
-  </div>
- </section>
+<section class="panel">
+<h3>1 · Data Laboratory</h3>
+<div class="row"><label class="filebtn" for="csv">Import OHLCV CSV</label><input id="csv" type="file" accept=".csv,text/csv"><span id="dataStatus" class="muted">No market data loaded</span></div>
+<div class="info">Required columns: timestamp, open, high, low, close. Volume is optional. Column names are case-insensitive; common aliases such as date/time and o/h/l/c are supported. One file = one instrument and timeframe. Use continuous-contract data carefully; roll adjustments can affect results.</div>
+<div class="row"><span class="pill">ES</span><span class="pill">NQ</span><span class="pill">GC</span><span class="pill">MGC</span><span class="muted" id="range"></span></div>
+<div class="warning">No live feed or broker connection. The included demo data is synthetic and only verifies that the engine runs. It is not evidence of market performance. Import real historical data before drawing conclusions.</div>
+</section>
+<section class="panel">
+<h3>2 · Experiment Configuration</h3>
+<div class="row">
+<label class="field">Market<select id="market"><option>ES</option><option>NQ</option><option>GC</option><option>MGC</option></select></label>
+<label class="field">Point value ($ / point)<input id="pointValue" type="number" value="50" min="0.01" step="0.01"></label>
+<label class="field">Commission ($ / side / contract)<input id="commission" type="number" value="2.5" min="0" step="0.1"></label>
+<label class="field">Slippage (points / side)<input id="slippage" type="number" value="0.25" min="0" step="0.01"></label>
+<label class="field">Risk budget ($ / trade)<input id="risk" type="number" value="200" min="1" step="10"></label>
 </div>
-<div>
- <section class="panel">
-  <h3>📊 Market Coverage</h3>
-  <span class="market">ES · E-mini S&P</span>
-  <span class="market">NQ · E-mini Nasdaq</span>
-  <span class="market">GC · Gold</span>
-  <span class="market">MGC · Micro Gold</span>
-  <div class="warning">Simulation only. No live data, broker connection, or real orders. Generated results are not evidence of strategy profitability.</div>
- </section>
- <section class="panel">
-  <h3>🤝 Collaborative Signal Pipeline</h3>
-  <div class="feed" id="pipeline">
-   <div class="event">Market specialists scan for opportunities.</div>
-   <div class="event">Coordinator reviews proposed setups.</div>
-   <div class="event">Risk manager approves or rejects proposals.</div>
-   <div class="event">Paper engine records simulated outcomes.</div>
-  </div>
- </section>
- <section class="panel">
-  <h3>📡 System Activity</h3>
-  <div class="feed" id="activity">HQ initialized. Waiting for instructions.</div>
- </section>
+<div class="info">Engine assumptions: signals are calculated on completed bars and entered at the next bar open. Stop/target exits use OHLC ranges; if both are touched in one bar, the stop is assumed first (conservative). One position at a time per strategy. Costs are deducted from every round trip.</div>
+<div class="row"><button id="run" class="primary">Run full experiment suite</button><span id="runStatus" class="muted">Waiting for data</span></div><div class="progress"><span id="progress"></span></div>
+</section>
+<section class="panel wide">
+<h3>3 · Strategy Universe</h3>
+<div class="gridcards">
+<div class="agent">🔬 <b>Trend / EMA crossover</b><small>Fast/slow moving-average cross, ATR stop and 2R target.</small></div>
+<div class="agent">🚀 <b>Range breakout</b><small>Close breaks prior rolling high/low; ATR-based risk and reward.</small></div>
+<div class="agent">↩️ <b>RSI mean reversion</b><small>Oversold/overbought reversal with mean-reversion exit logic.</small></div>
+<div class="agent">📏 <b>VWAP reclaim</b><small>Intraday cumulative VWAP reclaim/reject, reset by date when timestamps permit.</small></div>
+<div class="agent">🧪 <b>Parameter variants</b><small>Multiple lookbacks and thresholds are tested as separate experiments.</small></div>
+<div class="agent">🛡️ <b>Independent risk review</b><small>Out-of-sample, drawdown, trade count, profit factor and expectancy checks.</small></div>
 </div>
+<div class="info">This first engine supports OHLCV-based strategies. True footprint, bid/ask delta, absorption, order-book and volume-at-price strategies need tick or depth data; those will be added through separate data adapters rather than pretending candles contain order flow.</div>
+</section>
+<section class="panel wide">
+<h3>4 · Experiment Results & Leaderboard</h3>
+<div class="scroll"><table><thead><tr><th>Strategy</th><th>Market</th><th>Trades OOS</th><th>Net OOS</th><th>Win %</th><th>Profit factor</th><th>Max DD</th><th>Expectancy</th><th>Review</th></tr></thead><tbody id="results"><tr><td colspan="9" class="empty">No experiments yet. Import data or load the synthetic demo dataset.</td></tr></tbody></table></div>
+</section>
+<section class="panel">
+<h3>5 · Collaborative Research Agents</h3>
+<div class="gridcards" style="grid-template-columns:repeat(2,1fr)">
+<div class="agent">🧭 <b>Research Director</b><small>Organizes hypotheses and experiment queue.</small></div><div class="agent">🧠 <b>Strategy Designer</b><small>Defines deterministic entry and exit rules.</small></div><div class="agent">🧮 <b>Backtest Engineer</b><small>Runs historical bar-by-bar simulations.</small></div><div class="agent">🧐 <b>Skeptical Reviewer</b><small>Challenges small samples and weak validation.</small></div><div class="agent">🛡️ <b>Risk Auditor</b><small>Reviews drawdown and risk-adjusted results.</small></div><div class="agent">📈 <b>Portfolio Analyst</b><small>Ranks candidates; does not auto-promote them.</small></div>
+</div>
+</section>
+<section class="panel">
+<h3>6 · Research Log</h3><div id="log" class="empty">HQ initialized. Waiting for a dataset.</div>
+</section>
 </div>
 </main>
 <script>
-const staff=[
-["🧭","Chief Coordinator","Operations","Coordinates all market specialists and reviews competing signals."],
-["📊","ES Specialist","E-mini S&P","Researches ES absorption, exhaustion and higher-timeframe order flow."],
-["⚡","NQ Specialist","E-mini Nasdaq","Researches NQ breakouts, pullbacks and momentum."],
-["🥇","Gold Specialist","GC / MGC","Researches Gold reversals, continuation and contract-specific sizing."],
-["🛡️","Risk Manager","Portfolio risk","Checks exposure, stops, position size and daily risk limits."],
-["📈","Performance Analyst","Analytics","Measures expectancy, drawdown, win rate and consistency."]
-];
-let running=false,balance=50000,profit=0,count=0,interval=null;
-const names=["ES Absorption","NQ Pullback","Gold Reversal","Micro Gold Trend"];
-const symbols=["ES","NQ","GC","MGC"];
-const floor=document.getElementById("floor");
-staff.forEach((s,i)=>{
- let el=document.createElement("div");
- el.className="agent"+(i===0?" selected":"");
- el.innerHTML=`<div class="avatar">${s[0]}</div><b>${s[1]}</b><small>${s[2]}</small><div class="status">● STANDING BY</div>`;
- el.onclick=()=>{
- document.querySelectorAll(".agent").forEach(x=>x.classList.remove("selected"));
- el.classList.add("selected");
- document.getElementById("detail").innerHTML=`<b>${s[0]} ${s[1]} · ${s[2]}</b><br>${s[3]}`;
- };
- floor.appendChild(el);
-});
-function log(message){
- let a=document.getElementById("activity");
- let item=document.createElement("div");
- item.className="event";
- item.textContent=new Date().toLocaleTimeString()+" — "+message;
- a.prepend(item);
- while(a.children.length>7)a.lastChild.remove();
-}
-function fmt(n){return (n<0?"-$":"$")+Math.abs(n).toFixed(2)}
-function tick(){
- const idx=Math.floor(Math.random()*4);
- const symbol=symbols[idx],strategy=names[idx];
- const accepted=Math.random()>.3;
- const result=accepted?(Math.random()-.43)*250:0;
- if(accepted){profit+=result;balance+=result;count++}
- document.getElementById("equity").textContent=fmt(balance);
- document.getElementById("pnl").textContent=fmt(profit);
- document.getElementById("pnl").className=profit>=0?"good":"bad";
- document.getElementById("count").textContent=count;
- const row=document.createElement("tr");
- row.innerHTML=`<td>${new Date().toLocaleTimeString()}</td><td>${symbol}</td><td>${strategy}</td><td>${accepted?"Risk approved":"Rejected"}</td><td class="${result>=0?"good":"bad"}">${accepted?fmt(result):"—"}</td>`;
- const ledger=document.getElementById("ledger");
- if(count===1&&ledger.children.length===1&&ledger.textContent.includes("No simulated"))ledger.innerHTML="";
- ledger.prepend(row);
- while(ledger.children.length>15)ledger.lastChild.remove();
- document.getElementById("pipeline").innerHTML=`
- <div class="event">${symbol} specialist submitted a candidate setup.</div>
- <div class="event">Coordinator completed proposal review.</div>
- <div class="event">${accepted?"Risk manager approved paper execution.":"Risk manager rejected the proposal."}</div>
- <div class="event">Performance analyst logged ${accepted?fmt(result):"the rejected setup"}.</div>`;
- log(symbol+" desk: "+(accepted?"paper event recorded.":"proposal rejected by risk."));
-}
-function toggle(){
- running=!running;
- document.getElementById("toggle").textContent=running?"Pause simulation":"Start simulation";
- document.getElementById("state").textContent=running?"● PAPER MODE · RUNNING":"● PAPER MODE · PAUSED";
- document.getElementById("agents").textContent=running?"6 / 6":"0 / 6";
- document.querySelectorAll(".status").forEach(s=>s.textContent=running?"● ACTIVE":"● STANDING BY");
- if(interval)clearInterval(interval);
- if(running){log("Simulation started. Events are randomly generated demo data.");interval=setInterval(tick,3500)}
- else log("Simulation paused.");
-}
-function reset(){
- if(interval)clearInterval(interval);
- running=false;balance=50000;profit=0;count=0;
- document.getElementById("equity").textContent="$50,000.00";
- document.getElementById("pnl").textContent="$0.00";
- document.getElementById("count").textContent="0";
- document.getElementById("agents").textContent="0 / 6";
- document.getElementById("ledger").innerHTML='<tr><td colspan="5" class="muted">No simulated trades yet.</td></tr>';
- document.getElementById("toggle").textContent="Start simulation";
- document.getElementById("state").textContent="● PAPER MODE · PAUSED";
- document.querySelectorAll(".status").forEach(s=>s.textContent="● STANDING BY");
- log("Simulation reset.");
-}
-</script>
-</body>
-</html>
+let barsData=[],results=[],experimentCount=0;
+const $=id=>document.getElementById(id);
+function log(s){const el=$("log"),line=document.createElement("div");line.style.padding="7px 0";line.style.borderBottom="1px solid #2b405d";line.textContent=new Date().toLocaleTimeString()+" — "+s;if(el.classList.contains("empty")){el.classList.remove("empty");el.textContent=""}el.prepend(line);while(el.children.length>30)el.lastChild.remove()}
+function updateData(){ $("bars").textContent=barsData.length.toLocaleString();$("dataStatus").textContent=barsData.length?barsData.length.toLocaleString()+" bars loaded":"No market data loaded";$("range").textContent=barsData.length?(barsData[0].time+" → "+barsData[barsData.length-1].time):""}
+function parseCSV(text){const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);if(lines.length<3)throw Error("CSV needs a header and at least two data rows.");const split=line=>line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));const heads=split(lines[0]).map(x=>x.toLowerCase());const aliases={time:["timestamp","datetime","date","time"],open:["open","o"],high:["high","h"],low:["low","l"],close:["close","c"],volume:["volume","vol","v"]};const ix={};for(const k in aliases)ix[k]=heads.findIndex(h=>aliases[k].includes(h));for(const k of ["open","high","low","close"])if(ix[k]<0)throw Error("Missing required "+k+" column.");const out=[];for(let i=1;i<lines.length;i++){const a=split(lines[i]);const n=k=>Number(a[ix[k]]);const b={time:ix.time>=0?a[ix.time]:String(i),open:n("open"),high:n("high"),low:n("low"),close:n("close"),volume:ix.volume>=0?Number(a[ix.volume])||0:0};if([b.open,b.high,b.low,b.close].every(Number.isFinite)&&b.high>=b.low)out.push(b)}if(out.length<100)throw Error("Need at least 100 valid OHLCV rows for a useful experiment.");return out.sort((a,b)=>String(a.time).localeCompare(String(b.time)))}
+$("csv").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{barsData=parseCSV(await f.text());updateData();log("Imported "+f.name+" with "+barsData.length+" valid bars. Verify instrument, timeframe and session coverage.");$("runStatus").textContent="Ready to test"}catch(err){alert(err.message)}e.target.value=""});
+function demoData(){let p=5000,arr=[],day=1;for(let i=0;i<1800;i++){const drift=Math.sin(i/37)*.32+(i%230<115?.035:-.025);const o=p,c=o+drift+(Math.sin(i*1.71)*1.2),h=Math.max(o,c)+.3+Math.abs(Math.sin(i*.73))*.7,l=Math.min(o,c)-.3-Math.abs(Math.cos(i*.61))*.7;p=c;arr.push({time:"DemoDay"+String(Math.floor(i/390)).padStart(2,"0")+"-"+String(i%390).padStart(3,"0"),open:o,high:h,low:l,close:c,volume:1000+Math.round(Math.abs(Math.sin(i))*700)})}barsData=arr;updateData();log("Loaded synthetic demo series. Results only confirm engine operation, not strategy edge.");$("runStatus").textContent="Demo data ready"}
+$("demo").onclick=demoData;
+$("clear").onclick=()=>{barsData=[];results=[];experimentCount=0;updateData();render();$("experiments").textContent="0";$("tested").textContent="0";$("topnet").textContent="—";$("runStatus").textContent="Waiting for data";$("log").textContent="Data cleared."; $("log").className="empty"};
+function sma(a,i,n,key="close"){if(i<n-1)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j][key];return s/n}
+function atr(a,i,n=14){if(i<n)return null;let s=0;for(let j=i-n+1;j<=i;j++){const prev=a[j-1]?.close??a[j].close;s+=Math.max(a[j].high-a[j].low,Math.abs(a[j].high-prev),Math.abs(a[j].low-prev))}return s/n}
+function rsi(a,i,n=14){if(i<n)return null;let up=0,dn=0;for(let j=i-n+1;j<=i;j++){const d=a[j].close-a[j-1].close;if(d>0)up+=d;else dn-=d}if(dn===0)return 100;return 100-100/(1+(up/n)/(dn/n))}
+function dayKey(t){const s=String(t);return s.slice(0,10)}
+function vwap(a,i){let pv=0,v=0,key=dayKey(a[i].time);for(let j=i;j>=0&&dayKey(a[j].time)===key;j--){const vol=a[j].volume||1;pv+=((a[j].high+a[j].low+a[j].close)/3)*vol;v+=vol}return v?pv/v:a[i].close}
+function signal(type,a,i,param){const b=a[i],prev=a[i-1];if(type==="EMA Crossover"){const f=sma(a,i,param.fast),s=sma(a,i,param.slow),pf=sma(a,i-1,param.fast),ps=sma(a,i-1,param.slow);if(f===null||s===null||pf===null||ps===null)return 0;return pf<=ps&&f>s?1:pf>=ps&&f<s?-1:0}
+if(type==="Range Breakout"){let hi=-Infinity,lo=Infinity;for(let j=i-param.lookback;j<i;j++){hi=Math.max(hi,a[j].high);lo=Math.min(lo,a[j].low)}return b.close>hi?1:b.close<lo?-1:0}
+if(type==="RSI Reversion"){const x=rsi(a,i,param.period),y=rsi(a,i-1,param.period);if(x===null||y===null)return 0;return y<param.low&&x>=param.low?1:y>param.high&&x<=param.high?-1:0}
+if(type==="VWAP Reclaim"){const v=vwap(a,i),pv=vwap(a,i-1);return prev.close<=pv&&b.close>v?1:prev.close>=pv&&b.close<v?-1:0}return 0}
+function backtest(type,param,data,cfg){const split=Math.floor(data.length*.7),warm=Math.max(param.slow||0,param.lookback||0,param.period||0,30)+2;let pos=null,trades=[],equity=0,peak=0,maxDD=0;for(let i=warm;i<data.length-1;i++){const b=data[i],next=data[i+1];if(pos){let exit=null,why="";if(pos.dir===1){if(b.low<=pos.stop){exit=pos.stop;why="Stop"}else if(b.high>=pos.target){exit=pos.target;why="Target"}}else{if(b.high>=pos.stop){exit=pos.stop;why="Stop"}else if(b.low<=pos.target){exit=pos.target;why="Target"}}if(exit!==null){const gross=(exit-pos.entry)*pos.dir*pos.qty*cfg.pointValue;const costs=(cfg.commission*2+cfg.slippage*2*cfg.pointValue)*pos.qty;const net=gross-costs;trades.push({net,entryIndex:pos.entryIndex,exitIndex:i,why});equity+=net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity);pos=null}}
+if(!pos){const dir=signal(type,data,i,param);if(dir){const av=atr(data,i,14);if(!av)continue;const stopDist=Math.max(av*param.stopMult,.01),qty=Math.max(1,Math.floor(cfg.risk/(stopDist*cfg.pointValue)));const entry=next.open+dir*cfg.slippage;pos={dir,entry,qty,stop:entry-dir*stopDist,target:entry+dir*stopDist*param.rr,entryIndex:i+1}}}}
+const oos=trades.filter(t=>t.entryIndex>=split),wins=oos.filter(t=>t.net>0),losses=oos.filter(t=>t.net<0),net=oos.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);let e=0,pk=0,dd=0;oos.forEach(t=>{e+=t.net;pk=Math.max(pk,e);dd=Math.max(dd,pk-e)});const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);return{type,market:cfg.market,param,trades:oos.length,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:dd,expectancy:oos.length?net/oos.length:0,trainTrades:trades.filter(t=>t.entryIndex<split).length,pass:oos.length>=30&&net>0&&pf>=1.2&&dd<cfg.risk*20}}
+function runSuite(){if(barsData.length<100){alert("Import at least 100 valid bars or load the demo dataset first.");return}const cfg={market:$("market").value,pointValue:Number($("pointValue").value),commission:Number($("commission").value),slippage:Number($("slippage").value),risk:Number($("risk").value)};if(![cfg.pointValue,cfg.commission,cfg.slippage,cfg.risk].every(Number.isFinite)||cfg.pointValue<=0||cfg.commission<0||cfg.slippage<0||cfg.risk<=0){alert("Check the experiment cost and risk settings.");return}
+const defs=[["EMA Crossover",[{fast:8,slow:21,stopMult:1.5,rr:2},{fast:12,slow:36,stopMult:1.5,rr:2},{fast:20,slow:50,stopMult:2,rr:2.5}]],["Range Breakout",[{lookback:10,stopMult:1.5,rr:2},{lookback:20,stopMult:2,rr:2},{lookback:40,stopMult:2,rr:3}]],["RSI Reversion",[{period:14,low:25,high:75,stopMult:1.5,rr:1.5},{period:14,low:30,high:70,stopMult:1.5,rr:1.5},{period:21,low:25,high:75,stopMult:2,rr:2}]],["VWAP Reclaim",[{stopMult:1.5,rr:2},{stopMult:2,rr:2},{stopMult:1.5,rr:3}]]];results=[];let n=0;for(const [type,variants] of defs)for(const p of variants){results.push(backtest(type,p,barsData,cfg));n++}experimentCount++;render();$("experiments").textContent=experimentCount;$("tested").textContent=n;$("runStatus").textContent="Completed "+n+" deterministic experiments";$("progress").style.width="100%";log("Completed "+n+" strategy variants on "+cfg.market+". 70/30 chronological split; metrics shown are out-of-sample only.");log("Reviewer: results are candidates for further validation, not proof of future profitability.")}
+$("run").onclick=runSuite;
+function money(x){return (x<0?"-$":"$")+Math.abs(x).toFixed(2)}
+function render(){const body=$("results");body.innerHTML="";if(!results.length){body.innerHTML='<tr><td colspan="9" class="empty">No experiments yet.</td></tr>';return}const sorted=results.slice().sort((a,b)=>b.net-a.net);sorted.forEach(r=>{const tr=document.createElement("tr"),cells=[r.type,r.market,r.trades,money(r.net),r.winRate.toFixed(1)+"%",r.pf===Infinity?"∞":r.pf.toFixed(2),money(r.maxDD),money(r.expectancy),r.pass?"REVIEW PASS":"NOT PASSED"];cells.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===3||i===8)td.className=i===3?(r.net>=0?"good":"bad"):(r.pass?"good":"bad");tr.appendChild(td)});body.appendChild(tr)});const top=sorted[0];$("topnet").textContent=money(top.net);$("topnet").className=top.net>=0?"good":"bad"}
+log("Research Lab ready. Import a real OHLCV CSV to begin historical testing.");
+</script></body></html>
