@@ -263,18 +263,24 @@ $("market").addEventListener("change",async()=>{
  log(next+" market selected. "+(barsData.length?barsData.length.toLocaleString()+" saved bars ready.":"No saved dataset yet; import or fetch data for this market."));
 });
 const easternTimeFormatter=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const easternOffsetCache=new Map();
 function parseEasternTimestamp(value){
  const m=String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
  if(!m)return NaN;
  const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),h=Number(m[4]),mi=Number(m[5]),sec=Number(m[6]||0);
- const guess=Date.UTC(y,mo-1,d,h,mi,sec);
- const parts=easternTimeFormatter.formatToParts(new Date(guess));
- const p={};for(const x of parts)if(x.type!=="literal")p[x.type]=Number(x.value);
- const represented=Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);
- const result=guess-(represented-guess);
- const check=easternTimeFormatter.formatToParts(new Date(result));
- const q={};for(const x of check)if(x.type!=="literal")q[x.type]=Number(x.value);
- return q.year===y&&q.month===mo&&q.day===d&&q.hour===h&&q.minute===mi&&q.second===sec?result:NaN;
+ const guess=Date.UTC(y,mo-1,d,h,mi,sec),key=m[1]+"-"+m[2]+"-"+m[3]+"-"+m[4];
+ let cached=easternOffsetCache.get(key);
+ if(!cached){
+  const parts=easternTimeFormatter.formatToParts(new Date(guess));
+  const p={};for(const x of parts)if(x.type!=="literal")p[x.type]=Number(x.value);
+  const represented=Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second);
+  const offset=represented-guess,result=guess-offset;
+  const check=easternTimeFormatter.formatToParts(new Date(result));
+  const q={};for(const x of check)if(x.type!=="literal")q[x.type]=Number(x.value);
+  cached={offset,valid:q.year===y&&q.month===mo&&q.day===d&&q.hour===h&&q.minute===mi&&q.second===sec};
+  easternOffsetCache.set(key,cached);
+ }
+ return cached.valid?guess-cached.offset:NaN;
 }
 function parseTimestamp(value){if(typeof value==="number"||/^\d{10,13}$/.test(String(value).trim())){const n=Number(value);return n<1e12?n*1000:n}return Date.parse(value)}
 function checkFiveMinuteBars(a){const ts=a.map(x=>parseTimestamp(x.time)).filter(Number.isFinite).sort((x,y)=>x-y);if(ts.length<10)return "interval not verified";const ds=[];for(let i=1;i<ts.length;i++){const d=ts[i]-ts[i-1];if(d>0&&d<=30*60*1000)ds.push(d)}if(!ds.length)return "interval not verified";ds.sort((x,y)=>x-y);const median=ds[Math.floor(ds.length/2)];return Math.abs(median-300000)<=15000?"5m interval detected":"WARNING: median bar interval is "+Math.round(median/60000)+"m, not 5m"}
