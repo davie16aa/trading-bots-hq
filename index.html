@@ -330,17 +330,63 @@ function demoData(){let p=5000,arr=[],day=1;for(let i=0;i<1800;i++){const drift=
 $("demo").onclick=demoData;
 $("clear").onclick=()=>{barsData=[];dataSource="none";if("indexedDB" in window){const q=indexedDB.open("TradingBotsHQ",1);q.onsuccess=()=>{const db=q.result;if(db.objectStoreNames.contains("datasets")){const store=db.transaction("datasets","readwrite").objectStore("datasets");store.delete("market:"+activeDatasetMarket);store.delete("active")}db.close()}}results=[];experimentCount=0;updateData();render();$("experiments").textContent="0";$("tested").textContent="0";$("topnet").textContent="—";$("runStatus").textContent="Waiting for data";$("log").textContent="Data cleared."; $("log").className="empty";syncFloor()};
 function sma(a,i,n,key="close"){if(i<n-1)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j][key];return s/n}
+function ema(a,i,n,key="close"){if(i<n-1)return null;const alpha=2/(n+1);let value=0;for(let j=0;j<n;j++)value+=a[j][key];value/=n;for(let j=n;j<=i;j++)value=alpha*a[j][key]+(1-alpha)*value;return value}
 function atr(a,i,n=14){if(i<n)return null;let s=0;for(let j=i-n+1;j<=i;j++){const prev=a[j-1]?.close??a[j].close;s+=Math.max(a[j].high-a[j].low,Math.abs(a[j].high-prev),Math.abs(a[j].low-prev))}return s/n}
 function rsi(a,i,n=14){if(i<n)return null;let up=0,dn=0;for(let j=i-n+1;j<=i;j++){const d=a[j].close-a[j-1].close;if(d>0)up+=d;else dn-=d}if(dn===0)return 100;return 100-100/(1+(up/n)/(dn/n))}
 function dayKey(t){const s=String(t);return s.slice(0,10)}
 function vwap(a,i){let pv=0,v=0,key=dayKey(a[i].time);for(let j=i;j>=0&&dayKey(a[j].time)===key;j--){const vol=a[j].volume||1;pv+=((a[j].high+a[j].low+a[j].close)/3)*vol;v+=vol}return v?pv/v:a[i].close}
-function signal(type,a,i,param){const b=a[i],prev=a[i-1];if(type==="EMA Crossover"){const f=sma(a,i,param.fast),s=sma(a,i,param.slow),pf=sma(a,i-1,param.fast),ps=sma(a,i-1,param.slow);if(f===null||s===null||pf===null||ps===null)return 0;return pf<=ps&&f>s?1:pf>=ps&&f<s?-1:0}
+function signal(type,a,i,param){const b=a[i],prev=a[i-1];if(type==="EMA Crossover"){const f=ema(a,i,param.fast),s=ema(a,i,param.slow),pf=ema(a,i-1,param.fast),ps=ema(a,i-1,param.slow);if(f===null||s===null||pf===null||ps===null)return 0;return pf<=ps&&f>s?1:pf>=ps&&f<s?-1:0}
 if(type==="Range Breakout"){let hi=-Infinity,lo=Infinity;for(let j=i-param.lookback;j<i;j++){hi=Math.max(hi,a[j].high);lo=Math.min(lo,a[j].low)}return b.close>hi?1:b.close<lo?-1:0}
 if(type==="RSI Reversion"){const x=rsi(a,i,param.period),y=rsi(a,i-1,param.period);if(x===null||y===null)return 0;return y<param.low&&x>=param.low?1:y>param.high&&x<=param.high?-1:0}
 if(type==="VWAP Reclaim"){const v=vwap(a,i),pv=vwap(a,i-1);return prev.close<=pv&&b.close>v?1:prev.close>=pv&&b.close<v?-1:0}return 0}
-function backtest(type,param,data,cfg){const split=Math.floor(data.length*.7),warm=Math.max(param.slow||0,param.lookback||0,param.period||0,30)+2;let pos=null,trades=[],equity=0,peak=0,maxDD=0;for(let i=warm;i<data.length-1;i++){const b=data[i],next=data[i+1];if(pos){let exit=null,why="";if(pos.dir===1){if(b.low<=pos.stop){exit=pos.stop;why="Stop"}else if(b.high>=pos.target){exit=pos.target;why="Target"}}else{if(b.high>=pos.stop){exit=pos.stop;why="Stop"}else if(b.low<=pos.target){exit=pos.target;why="Target"}}if(exit!==null){const gross=(exit-pos.entry)*pos.dir*pos.qty*cfg.pointValue;const costs=(cfg.commission*2+cfg.slippage*2*cfg.pointValue)*pos.qty;const net=gross-costs;trades.push({net,entryIndex:pos.entryIndex,exitIndex:i,why});equity+=net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity);pos=null}}
-if(!pos){const dir=signal(type,data,i,param);if(dir){const av=atr(data,i,14);if(!av)continue;const stopDist=Math.max(av*param.stopMult,.01),qty=Math.max(1,Math.floor(cfg.risk/(stopDist*cfg.pointValue)));const entry=next.open+dir*cfg.slippage;pos={dir,entry,qty,stop:entry-dir*stopDist,target:entry+dir*stopDist*param.rr,entryIndex:i+1}}}}
-const oos=trades.filter(t=>t.entryIndex>=split),wins=oos.filter(t=>t.net>0),losses=oos.filter(t=>t.net<0),net=oos.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);let e=0,pk=0,dd=0;oos.forEach(t=>{e+=t.net;pk=Math.max(pk,e);dd=Math.max(dd,pk-e)});const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);return{type,market:cfg.market,param,trades:oos.length,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:dd,expectancy:oos.length?net/oos.length:0,trainTrades:trades.filter(t=>t.entryIndex<split).length,pass:oos.length>=30&&net>0&&pf>=1.2&&dd<cfg.risk*20}}
+function backtest(type,param,data,cfg){
+ const split=Math.floor(data.length*.7);
+ const warm=Math.max(param.slow||0,param.lookback||0,param.period||0,30)+2;
+ function simulate(startIndex,endIndex){
+  let pos=null,trades=[],equity=0,peak=0,maxDD=0;
+  const firstSignal=Math.max(warm,startIndex-1);
+  for(let i=firstSignal;i<endIndex;i++){
+   const b=data[i];
+   if(i>=startIndex&&pos){
+    let exit=null,why="";
+    if(pos.dir===1){if(b.low<=pos.stop){exit=pos.stop;why="Stop"}else if(b.high>=pos.target){exit=pos.target;why="Target"}}
+    else{if(b.high>=pos.stop){exit=pos.stop;why="Stop"}else if(b.low<=pos.target){exit=pos.target;why="Target"}}
+    if(exit!==null){
+     const exitFill=exit-pos.dir*cfg.slippage;
+     const gross=(exitFill-pos.entry)*pos.dir*pos.qty*cfg.pointValue;
+     const costs=cfg.commission*2*pos.qty;
+     const net=gross-costs;
+     trades.push({net,entryIndex:pos.entryIndex,exitIndex:i,why});
+     equity+=net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity);pos=null;
+    }
+   }
+   if(!pos&&i+1<endIndex){
+    const dir=signal(type,data,i,param);
+    if(dir){
+     const av=atr(data,i,14);if(!av)continue;
+     const stopDist=Math.max(av*param.stopMult,.01);
+     const qty=Math.floor(cfg.risk/(stopDist*cfg.pointValue));
+     if(qty<1)continue;
+     const entry=data[i+1].open+dir*cfg.slippage;
+     pos={dir,entry,qty,stop:entry-dir*stopDist,target:entry+dir*stopDist*param.rr,entryIndex:i+1};
+    }
+   }
+  }
+  if(pos){
+   const last=data[endIndex-1],exitFill=last.close-pos.dir*cfg.slippage;
+   const gross=(exitFill-pos.entry)*pos.dir*pos.qty*cfg.pointValue;
+   const costs=cfg.commission*2*pos.qty,net=gross-costs;
+   trades.push({net,entryIndex:pos.entryIndex,exitIndex:endIndex-1,why:"End of test"});
+   equity+=net;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity);
+  }
+  return {trades,equity,maxDD};
+ }
+ const train=simulate(warm,split),test=simulate(split,data.length),oos=test.trades;
+ const wins=oos.filter(t=>t.net>0),losses=oos.filter(t=>t.net<0);
+ const net=oos.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);
+ const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);
+ return{type,market:cfg.market,param,trades:oos.length,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:test.maxDD,expectancy:oos.length?net/oos.length:0,trainTrades:train.trades.length,pass:oos.length>=30&&net>0&&pf>=1.2&&test.maxDD<cfg.risk*20};
+}
 function runSuite(){if(barsData.length<100){alert("Import at least 100 valid bars or load the demo dataset first.");return}const cfg={market:$("market").value,pointValue:Number($("pointValue").value),commission:Number($("commission").value),slippage:Number($("slippage").value),risk:Number($("risk").value)};if(![cfg.pointValue,cfg.commission,cfg.slippage,cfg.risk].every(Number.isFinite)||cfg.pointValue<=0||cfg.commission<0||cfg.slippage<0||cfg.risk<=0){alert("Check the experiment cost and risk settings.");return}
 const defs=[["EMA Crossover",[{fast:8,slow:21,stopMult:1.5,rr:2},{fast:12,slow:36,stopMult:1.5,rr:2},{fast:20,slow:50,stopMult:2,rr:2.5}]],["Range Breakout",[{lookback:10,stopMult:1.5,rr:2},{lookback:20,stopMult:2,rr:2},{lookback:40,stopMult:2,rr:3}]],["RSI Reversion",[{period:14,low:25,high:75,stopMult:1.5,rr:1.5},{period:14,low:30,high:70,stopMult:1.5,rr:1.5},{period:21,low:25,high:75,stopMult:2,rr:2}]],["VWAP Reclaim",[{stopMult:1.5,rr:2},{stopMult:2,rr:2},{stopMult:1.5,rr:3}]]];results=[];let n=0;for(const [type,variants] of defs)for(const p of variants){results.push(backtest(type,p,barsData,cfg));n++}experimentCount++;render();$("experiments").textContent=experimentCount;$("tested").textContent=n;$("runStatus").textContent="Completed "+n+" deterministic experiments";$("progress").style.width="100%";log("Completed "+n+" strategy variants on "+cfg.market+". 70/30 chronological split; metrics shown are out-of-sample only.");log("Reviewer: results are candidates for further validation, not proof of future profitability.")}
 $("run").onclick=runSuite;
