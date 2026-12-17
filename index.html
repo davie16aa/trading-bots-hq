@@ -168,7 +168,7 @@
 <h3>3 · Strategy Universe</h3>
 <div class="gridcards">
 <div class="agent">🔬 <b>Trend / EMA crossover</b><small>Fast/slow moving-average cross, ATR stop and 2R target.</small></div>
-<div class="agent">🚀 <b>Range breakout</b><small>Close breaks prior rolling high/low; ATR-based risk and reward.</small></div>
+<div class="agent">🚀 <b>Range breakout</b><small>Prior rolling high/low break, with RTH session, candle-strength and volatility-regime experiments.</small></div>
 <div class="agent">↩️ <b>RSI mean reversion</b><small>Oversold/overbought reversal with mean-reversion exit logic.</small></div>
 <div class="agent">📏 <b>VWAP reclaim</b><small>Intraday cumulative VWAP reclaim/reject, reset at the 6:00 p.m. Eastern futures-session boundary.</small></div>
 <div class="agent">🧪 <b>Parameter variants</b><small>Multiple lookbacks and thresholds are tested as separate experiments.</small></div>
@@ -342,6 +342,13 @@ function ema(a,i,n,key="close"){
 function atr(a,i,n=14){if(i<n)return null;let s=0;for(let j=i-n+1;j<=i;j++){const prev=a[j-1]?.close??a[j].close;s+=Math.max(a[j].high-a[j].low,Math.abs(a[j].high-prev),Math.abs(a[j].low-prev))}return s/n}
 function rsi(a,i,n=14){if(i<n)return null;let up=0,dn=0;for(let j=i-n+1;j<=i;j++){const d=a[j].close-a[j-1].close;if(d>0)up+=d;else dn-=d}if(dn===0)return 100;return 100-100/(1+(up/n)/(dn/n))}
 const tradingDayCache=new Map();
+const easternMinuteCache=new Map();
+function easternMinute(t){
+ const ms=parseTimestamp(t);if(!Number.isFinite(ms))return -1;
+ const key=Math.floor(ms/3600000);if(easternMinuteCache.has(key))return easternMinuteCache.get(key);
+ const parts={};for(const p of easternTimeFormatter.formatToParts(new Date(ms)))if(p.type!=="literal")parts[p.type]=Number(p.value);
+ const minute=parts.hour*60+parts.minute;easternMinuteCache.set(key,minute);return minute;
+}
 function dayKey(t){
  const ms=parseTimestamp(t);if(!Number.isFinite(ms))return String(t).slice(0,10);
  const hourKey=Math.floor(ms/3600000);let key=tradingDayCache.get(hourKey);if(key)return key;
@@ -357,7 +364,14 @@ function vwap(a,i){
  return values[i];
 }
 function signal(type,a,i,param){const b=a[i],prev=a[i-1];if(type==="EMA Crossover"){const f=ema(a,i,param.fast),s=ema(a,i,param.slow),pf=ema(a,i-1,param.fast),ps=ema(a,i-1,param.slow);if(f===null||s===null||pf===null||ps===null)return 0;return pf<=ps&&f>s?1:pf>=ps&&f<s?-1:0}
-if(type==="Range Breakout"){let hi=-Infinity,lo=Infinity;for(let j=i-param.lookback;j<i;j++){hi=Math.max(hi,a[j].high);lo=Math.min(lo,a[j].low)}return b.close>hi?1:b.close<lo?-1:0}
+if(type==="Range Breakout"){
+ let hi=-Infinity,lo=Infinity;for(let j=i-param.lookback;j<i;j++){hi=Math.max(hi,a[j].high);lo=Math.min(lo,a[j].low)}
+ const dir=b.close>hi?1:b.close<lo?-1:0;if(!dir)return 0;
+ if(param.session==="rth"){const minute=easternMinute(b.time);if(minute<575||minute>=945)return 0}
+ if(param.confirm==="strong"){const range=Math.max(b.high-b.low,0.000001),body=Math.abs(b.close-b.open)/range,closePos=(b.close-b.low)/range;if(body<0.5||(dir===1&&closePos<0.75)||(dir===-1&&closePos>0.25))return 0}
+ if(param.atrRegime){const fastAtr=atr(a,i,14),slowAtr=atr(a,i,50);if(!fastAtr||!slowAtr)return 0;const ratio=fastAtr/slowAtr;if(param.atrRegime==="high"&&ratio<1.1)return 0;if(param.atrRegime==="normal"&&(ratio<0.85||ratio>1.15))return 0}
+ return dir
+}
 if(type==="RSI Reversion"){const x=rsi(a,i,param.period),y=rsi(a,i-1,param.period);if(x===null||y===null)return 0;return y<param.low&&x>=param.low?1:y>param.high&&x<=param.high?-1:0}
 if(type==="VWAP Reclaim"){const v=vwap(a,i),pv=vwap(a,i-1);let dir=prev.close<=pv&&b.close>v?1:prev.close>=pv&&b.close<v?-1:0;if(dir&&param.trend==="ema50"){const trend=ema(a,i,50);if(trend===null||(dir===1&&b.close<=trend)||(dir===-1&&b.close>=trend))return 0}return dir}return 0}
 function backtest(type,param,data,cfg){
@@ -407,14 +421,27 @@ function backtest(type,param,data,cfg){
  const wins=oos.filter(t=>t.net>0),losses=oos.filter(t=>t.net<0);
  const net=oos.reduce((s,t)=>s+t.net,0),grossWin=wins.reduce((s,t)=>s+t.net,0),grossLoss=-losses.reduce((s,t)=>s+t.net,0);
  const pf=grossLoss?grossWin/grossLoss:(grossWin?Infinity:0);
- const pass=oos.length>=30&&net>0&&pf>=1.2&&test.maxDD<cfg.risk*20;let review="CANDIDATE";if(oos.length===0)review=test.signals===0?"NO SIGNALS":test.riskSkips>0?"RISK BLOCKED":"NO COMPLETED TRADES";else if(oos.length<30)review="INSUFFICIENT SAMPLE";else if(net<=0||pf<1.2)review="FAILS PERFORMANCE";else if(test.maxDD>=cfg.risk*20)review="FAILS DRAWDOWN";return{type,market:cfg.market,instrument:test.instrument,trades:oos.length,signals:test.signals,riskSkips:test.riskSkips,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:test.maxDD,expectancy:oos.length?net/oos.length:0,trainTrades:train.trades.length,pass,review};
+ const pass=oos.length>=30&&net>0&&pf>=1.2&&test.maxDD<cfg.risk*20;let review="CANDIDATE";if(oos.length===0)review=test.signals===0?"NO SIGNALS":test.riskSkips>0?"RISK BLOCKED":"NO COMPLETED TRADES";else if(oos.length<30)review="INSUFFICIENT SAMPLE";else if(net<=0||pf<1.2)review="FAILS PERFORMANCE";else if(test.maxDD>=cfg.risk*20)review="FAILS DRAWDOWN";return{type:type+(param.label?" · "+param.label:""),market:cfg.market,instrument:test.instrument,trades:oos.length,signals:test.signals,riskSkips:test.riskSkips,net,winRate:oos.length?wins.length/oos.length*100:0,pf,maxDD:test.maxDD,expectancy:oos.length?net/oos.length:0,trainTrades:train.trades.length,pass,review};
 }
 async function runSuite(){
  const button=$("run"),status=$("runStatus");
  if(barsData.length<100){status.textContent="Need at least 100 loaded bars";return}
  const cfg={market:$("market").value,pointValue:Number($("pointValue").value),commission:Number($("commission").value),microCommission:Number($("microCommission").value),slippage:Number($("slippage").value),risk:Number($("risk").value)};
  if(![cfg.pointValue,cfg.commission,cfg.microCommission,cfg.slippage,cfg.risk].every(Number.isFinite)||cfg.pointValue<=0||cfg.commission<0||cfg.microCommission<0||cfg.slippage<0||cfg.risk<=0){status.textContent="Invalid risk or cost settings";return}
- const defs=[["EMA Crossover",[{fast:8,slow:21,stopMult:1.5,rr:2},{fast:12,slow:36,stopMult:1.5,rr:2},{fast:20,slow:50,stopMult:2,rr:2.5}]],["Range Breakout",[{lookback:10,stopMult:1.5,rr:2},{lookback:20,stopMult:2,rr:2},{lookback:40,stopMult:2,rr:3}]],["RSI Reversion",[{period:14,low:25,high:75,stopMult:1.5,rr:1.5},{period:14,low:30,high:70,stopMult:1.5,rr:1.5},{period:21,low:25,high:75,stopMult:2,rr:2}]],["VWAP Reclaim",[{stopMult:1.5,rr:1.5,trend:"none"},{stopMult:1.5,rr:2,trend:"none"},{stopMult:1.5,rr:3,trend:"none"},{stopMult:2,rr:1.5,trend:"none"},{stopMult:2,rr:2,trend:"none"},{stopMult:2,rr:3,trend:"none"},{stopMult:1.5,rr:1.5,trend:"ema50"},{stopMult:1.5,rr:2,trend:"ema50"},{stopMult:2,rr:2,trend:"ema50"}]]];
+ const defs=[["EMA Crossover",[{fast:8,slow:21,stopMult:1.5,rr:2},{fast:12,slow:36,stopMult:1.5,rr:2},{fast:20,slow:50,stopMult:2,rr:2.5}]],["Range Breakout",[
+ {lookback:10,stopMult:1.5,rr:2,label:"10-bar baseline"},
+ {lookback:20,stopMult:2,rr:2,label:"20-bar baseline"},
+ {lookback:40,stopMult:2,rr:3,label:"40-bar baseline"},
+ {lookback:10,stopMult:1.5,rr:2,session:"rth",confirm:"strong",label:"10-bar RTH + strong close"},
+ {lookback:20,stopMult:2,rr:2,session:"rth",confirm:"strong",label:"20-bar RTH + strong close"},
+ {lookback:40,stopMult:2,rr:3,session:"rth",confirm:"strong",label:"40-bar RTH + strong close"},
+ {lookback:10,stopMult:1.5,rr:2,session:"rth",confirm:"strong",atrRegime:"high",label:"10-bar RTH + strong + high volatility"},
+ {lookback:20,stopMult:2,rr:2,session:"rth",confirm:"strong",atrRegime:"high",label:"20-bar RTH + strong + high volatility"},
+ {lookback:40,stopMult:2,rr:3,session:"rth",confirm:"strong",atrRegime:"high",label:"40-bar RTH + strong + high volatility"},
+ {lookback:10,stopMult:1.5,rr:2,session:"rth",confirm:"strong",atrRegime:"normal",label:"10-bar RTH + strong + normal volatility"},
+ {lookback:20,stopMult:2,rr:2,session:"rth",confirm:"strong",atrRegime:"normal",label:"20-bar RTH + strong + normal volatility"},
+ {lookback:40,stopMult:2,rr:3,session:"rth",confirm:"strong",atrRegime:"normal",label:"40-bar RTH + strong + normal volatility"}
+]],["RSI Reversion",[{period:14,low:25,high:75,stopMult:1.5,rr:1.5},{period:14,low:30,high:70,stopMult:1.5,rr:1.5},{period:21,low:25,high:75,stopMult:2,rr:2}]],["VWAP Reclaim",[{stopMult:1.5,rr:1.5,trend:"none"},{stopMult:1.5,rr:2,trend:"none"},{stopMult:1.5,rr:3,trend:"none"},{stopMult:2,rr:1.5,trend:"none"},{stopMult:2,rr:2,trend:"none"},{stopMult:2,rr:3,trend:"none"},{stopMult:1.5,rr:1.5,trend:"ema50"},{stopMult:1.5,rr:2,trend:"ema50"},{stopMult:2,rr:2,trend:"ema50"}]]];
  button.disabled=true;button.textContent="Running experiments…";status.textContent="Preparing "+barsData.length.toLocaleString()+" bars…";$("progress").style.width="5%";
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  try{
