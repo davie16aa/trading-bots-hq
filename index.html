@@ -144,7 +144,7 @@
 <div class="row"><span class="pill">ES</span><span class="pill">NQ</span><span class="pill">GC</span><span class="pill">MGC</span><span class="muted" id="range"></span></div>
 <div class="panel" style="margin-top:12px;background:#0d1a2a">
 <h3>DATA QUALITY DIAGNOSTICS</h3>
-<div class="row"><button id="runDiagnostics" type="button">Run diagnostics on imported data</button><span id="diagnosticStatus" class="muted">Waiting for dataset</span></div>
+<div class="row" style="position:relative;z-index:50;pointer-events:auto"><button id="runDiagnostics" type="button" onclick="window.runDiagnostics && window.runDiagnostics()" style="position:relative;z-index:51;pointer-events:auto;cursor:pointer">RUN DATA DIAGNOSTICS</button><span id="diagnosticStatus" class="muted">Waiting for dataset</span></div>
 <div id="diagnosticSummary" class="info">This inspects the data currently loaded in this browser tab. It does not upload or transmit your CSV.</div>
 <div class="scroll"><table style="min-width:520px"><thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="3" class="empty">Import ES data, then run diagnostics.</td></tr></tbody></table></div>
 </div>
@@ -323,7 +323,7 @@ document.querySelectorAll(".desk[data-agent]").forEach(d=>d.addEventListener("cl
 $("closeConsole").addEventListener("click",()=>$("agentConsole").classList.remove("open"));
 
 
-function runDiagnostics(){
+window.runDiagnostics=function runDiagnostics(){
  const rows=barsData;
  const out=[];
  const add=(name,ok,detail,level="")=>out.push({name,ok,detail,level});
@@ -367,7 +367,7 @@ function runDiagnostics(){
  $("diagnosticSummary").textContent="Inspected "+rows.length.toLocaleString()+" loaded bars. "+fails+" hard failure(s), "+warns+" warning(s). "+(dataSource==="demo"?"This is synthetic demo data, not market history.":dataSource==="csv"?"CSV remains local to this browser tab; nothing was uploaded.":"Data source: "+dataSource+".")+" Gap warnings may reflect overnight, weekend or holiday closures.";
  log("Data diagnostics: "+fails+" hard failure(s), "+warns+" warning(s), "+rows.length+" bars inspected.");
 }
-$("runDiagnostics").addEventListener("click",runDiagnostics);
+const diagnosticButton=$("runDiagnostics");if(diagnosticButton){diagnosticButton.addEventListener("click",()=>{try{window.runDiagnostics()}catch(error){$("diagnosticStatus").textContent="Diagnostic error";$("diagnosticSummary").textContent=error.message;console.error(error)}})}
 
 restoreDatasetLocally();
 log("Research Lab ready. Import a real OHLCV CSV to begin historical testing.");syncFloor();
