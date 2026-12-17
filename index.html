@@ -165,6 +165,7 @@
 <div class="info">Engine assumptions: signals are calculated on completed bars and entered at the next bar open. Stop/target exits use OHLC ranges; if both are touched in one bar, the stop is assumed first (conservative). One position at a time per strategy. Costs are deducted from every round trip. Standard and micro commissions are separate editable assumptions; replace them with your broker’s actual all-in per-side fees. Micro commission defaults to $1.00 as a placeholder, not a verified broker rate.</div>
 <div class="row"><button id="run" class="primary">Run full experiment suite</button><span id="runStatus" class="muted">Waiting for data</span></div><div class="progress"><span id="progress"></span></div>
 </section>
+<section class="panel wide"><h3>3 · Intermarket Discrepancy Scanner</h3><div class="info">Compares synchronized 5-minute ES, NQ and GC history. It measures 12-bar relative returns against each pair's prior 120 observations and flags unusually large divergences (absolute z-score ≥ 2.5). This is a statistical anomaly detector, not a directional prediction. It needs saved datasets for at least two markets in this browser.</div><div class="row"><button id="scanDiscrepancies" class="primary">Scan all saved markets</button><span id="discrepancyStatus" class="muted">Waiting for a scan</span></div><div class="scroll"><table style="min-width:780px"><thead><tr><th>Timestamp</th><th>Pair</th><th>12-bar return A</th><th>12-bar return B</th><th>Spread Z-score</th><th>60-bar correlation</th><th>Signal</th></tr></thead><tbody id="discrepancyRows"><tr><td colspan="7" class="empty">No scan yet.</td></tr></tbody></table></div></section>
 <section class="panel wide">
 <h3>3 · Strategy Universe</h3>
 <div class="gridcards">
@@ -374,7 +375,8 @@ if(type==="Range Breakout"){
  return dir
 }
 if(type==="RSI Reversion"){const x=rsi(a,i,param.period),y=rsi(a,i-1,param.period);if(x===null||y===null)return 0;return y<param.low&&x>=param.low?1:y>param.high&&x<=param.high?-1:0}
-if(type==="VWAP Reclaim"){const v=vwap(a,i),pv=vwap(a,i-1);let dir=prev.close<=pv&&b.close>v?1:prev.close>=pv&&b.close<v?-1:0;if(dir&&param.trend==="ema50"){const trend=ema(a,i,50);if(trend===null||(dir===1&&b.close<=trend)||(dir===-1&&b.close>=trend))return 0}return dir}return 0}
+if(type==="VWAP Reclaim"){const v=vwap(a,i),pv=vwap(a,i-1);let dir=prev.close<=pv&&b.close>v?1:prev.close>=pv&&b.close<v?-1:0;if(dir&&param.trend==="ema50"){const trend=ema(a,i,50);if(trend===null||(dir===1&&b.close<=trend)||(dir===-1&&b.close>=trend))return 0}return dir}
+if(type==="Confluence"){const votes=param.components.map(name=>signal(name,a,i,param.componentParams[name]));const up=votes.filter(x=>x===1).length,down=votes.filter(x=>x===-1).length;return up>=param.required&&down===0?1:down>=param.required&&up===0?-1:0}return 0}
 function backtest(type,param,data,cfg){
  const trainEnd=Math.floor(data.length*.6),validationEnd=Math.floor(data.length*.8);
  const warm=Math.max(param.slow||0,param.lookback||0,param.period||0,50)+2;
@@ -450,7 +452,7 @@ async function runSuite(){
  {lookback:10,stopMult:1.5,rr:2,session:"rth",confirm:"strong",atrRegime:"normal",label:"10-bar RTH + strong + normal volatility"},
  {lookback:20,stopMult:2,rr:2,session:"rth",confirm:"strong",atrRegime:"normal",label:"20-bar RTH + strong + normal volatility"},
  {lookback:40,stopMult:2,rr:3,session:"rth",confirm:"strong",atrRegime:"normal",label:"40-bar RTH + strong + normal volatility"}
-]],["RSI Reversion",[{period:14,low:25,high:75,stopMult:1.5,rr:1.5},{period:14,low:30,high:70,stopMult:1.5,rr:1.5},{period:21,low:25,high:75,stopMult:2,rr:2}]],["VWAP Reclaim",[{stopMult:1.5,rr:1.5,trend:"none"},{stopMult:1.5,rr:2,trend:"none"},{stopMult:1.5,rr:3,trend:"none"},{stopMult:2,rr:1.5,trend:"none"},{stopMult:2,rr:2,trend:"none"},{stopMult:2,rr:3,trend:"none"},{stopMult:1.5,rr:1.5,trend:"ema50"},{stopMult:1.5,rr:2,trend:"ema50"},{stopMult:2,rr:2,trend:"ema50"}]]];
+]],["RSI Reversion",[{period:14,low:25,high:75,stopMult:1.5,rr:1.5},{period:14,low:30,high:70,stopMult:1.5,rr:1.5},{period:21,low:25,high:75,stopMult:2,rr:2}]],["VWAP Reclaim",[{stopMult:1.5,rr:1.5,trend:"none"},{stopMult:1.5,rr:2,trend:"none"},{stopMult:1.5,rr:3,trend:"none"},{stopMult:2,rr:1.5,trend:"none"},{stopMult:2,rr:2,trend:"none"},{stopMult:2,rr:3,trend:"none"},{stopMult:1.5,rr:1.5,trend:"ema50"},{stopMult:1.5,rr:2,trend:"ema50"},{stopMult:2,rr:2,trend:"ema50"}]],["Confluence",(()=>{const names=["EMA Crossover","Range Breakout","RSI Reversion","VWAP Reclaim"],out=[],cp={"EMA Crossover":{fast:8,slow:21},"Range Breakout":{lookback:20},"RSI Reversion":{period:14,low:30,high:70},"VWAP Reclaim":{trend:"none"}};for(let size=2;size<=3;size++){const walk=(start,chosen)=>{if(chosen.length===size){out.push({components:chosen.slice(),componentParams:cp,required:size,stopMult:1.75,rr:2,label:chosen.map(x=>x.replace(" Reversion","").replace(" Crossover","").replace(" Breakout","").replace(" Reclaim","")).join(" + ")});return}for(let j=start;j<names.length;j++)walk(j+1,[...chosen,names[j]])};walk(0,[])}return out})()]];
  button.disabled=true;button.textContent="Running experiments…";status.textContent="Preparing "+barsData.length.toLocaleString()+" bars…";$("progress").style.width="5%";
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  try{
@@ -537,6 +539,41 @@ window.runDiagnostics=function runDiagnostics(){
  $("diagnosticSummary").textContent="Inspected "+rows.length.toLocaleString()+" loaded bars. "+fails+" hard failure(s), "+warns+" warning(s). "+(dataSource==="demo"?"This is synthetic demo data, not market history.":dataSource==="csv"?"CSV remains local to this browser tab; nothing was uploaded.":"Data source: "+dataSource+".")+" Gap warnings may reflect overnight, weekend or holiday closures.";
  log("Data diagnostics: "+fails+" hard failure(s), "+warns+" warning(s), "+rows.length+" bars inspected.");
 }
+
+async function scanDiscrepancies(){
+ const button=$("scanDiscrepancies"),status=$("discrepancyStatus"),body=$("discrepancyRows");button.disabled=true;status.textContent="Loading saved market histories…";
+ try{
+  const db=await openDatasetDB();if(!db)throw Error("IndexedDB unavailable.");
+  const saved=await new Promise((resolve,reject)=>{const tx=db.transaction("datasets","readonly"),store=tx.objectStore("datasets"),ms=["ES","NQ","GC"];Promise.all(ms.map(m=>new Promise((res,rej)=>{const r=store.get("market:"+m);r.onsuccess=()=>res([m,r.result]);r.onerror=()=>rej(r.error)}))).then(resolve,reject);tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error)}});
+  const data={};for(const [m,v] of saved)if(v&&Array.isArray(v.bars)&&v.bars.length)data[m]=v.bars;
+  const markets=Object.keys(data);if(markets.length<2)throw Error("Only "+markets.length+" saved datasets found. Save at least two of ES, NQ and GC.");
+  const pairs=[];for(let x=0;x<markets.length;x++)for(let y=x+1;y<markets.length;y++)pairs.push([markets[x],markets[y]]);
+  const anomalies=[];
+  for(const [ma,mb] of pairs){
+   const bm=new Map(data[mb].map(b=>[parseTimestamp(b.time),b]));const aligned=[];
+   for(const a of data[ma]){const t=parseTimestamp(a.time),b=bm.get(t);if(b&&a.close>0&&b.close>0)aligned.push({time:a.time,a:a.close,b:b.close})}
+   if(aligned.length<150)continue;
+   const ra=new Float64Array(aligned.length),rb=new Float64Array(aligned.length),sp=new Float64Array(aligned.length);
+   for(let i=1;i<aligned.length;i++){ra[i]=(aligned[i].a/aligned[i-1].a-1)*100;rb[i]=(aligned[i].b/aligned[i-1].b-1)*100;sp[i]=ra[i]-rb[i]}
+   for(let i=132;i<aligned.length;i++){
+    const a12=(aligned[i].a/aligned[i-12].a-1)*100,b12=(aligned[i].b/aligned[i-12].b-1)*100;let sum=0,sum2=0;
+    for(let j=i-120;j<i;j++){sum+=sp[j];sum2+=sp[j]*sp[j]}
+    const mean=sum/120,sd=Math.sqrt(Math.max(0,sum2/120-mean*mean));if(sd<1e-8)continue;
+    const z=((a12-b12)-mean*12)/(sd*Math.sqrt(12));
+    let sx=0,sy=0,sxx=0,syy=0,sxy=0,n=60;for(let j=i-59;j<=i;j++){sx+=ra[j];sy+=rb[j];sxx+=ra[j]*ra[j];syy+=rb[j]*rb[j];sxy+=ra[j]*rb[j]}
+    const den=Math.sqrt(Math.max(0,(sxx-sx*sx/n)*(syy-sy*sy/n))),corr=den?(sxy-sx*sy/n)/den:0;
+    if(Math.abs(z)>=2.5)anomalies.push({time:aligned[i].time,pair:ma+" / "+mb,a:a12,b:b12,z,corr});
+   }
+  }
+  anomalies.sort((a,b)=>Math.abs(b.z)-Math.abs(a.z));body.innerHTML="";
+  if(!anomalies.length)body.innerHTML='<tr><td colspan="7" class="empty">No ≥2.5σ divergence found in aligned history.</td></tr>';
+  anomalies.slice(0,40).forEach(x=>{const tr=document.createElement("tr"),vals=[x.time,x.pair,x.a.toFixed(3)+"%",x.b.toFixed(3)+"%",(x.z>0?"+":"")+x.z.toFixed(2),x.corr.toFixed(2),x.z>0?"A outperforming B":"B outperforming A"];vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(i===4)td.className=Math.abs(x.z)>=3?"bad":"good";tr.appendChild(td)});body.appendChild(tr)});
+  status.textContent=anomalies.length+" historical divergences across "+pairs.length+" aligned pairs.";log("Intermarket scan: "+anomalies.length+" ≥2.5σ relative-return anomalies across "+pairs.length+" pairs.");
+ }catch(e){status.textContent=e.message;body.innerHTML='<tr><td colspan="7" class="empty">'+e.message.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</td></tr>'}
+ finally{button.disabled=false}
+}
+$("scanDiscrepancies").addEventListener("click",scanDiscrepancies);
+
 const diagnosticButton=$("runDiagnostics");if(diagnosticButton){diagnosticButton.addEventListener("click",()=>{try{window.runDiagnostics()}catch(error){$("diagnosticStatus").textContent="Diagnostic error";$("diagnosticSummary").textContent=error.message;console.error(error)}})}
 
 restoreDatasetLocally();
