@@ -215,7 +215,7 @@ async function autoFetchMarket(){
   const response=await fetch(url.toString(),{method:"GET",mode:"cors"});
   if(!response.ok)throw new Error("Data source returned HTTP "+response.status);
   const csv=await response.text();
-  if(!csv||!/(^|\\n)(datetime_utc|time_unix|timestamp|datetime),/i.test(csv.slice(0,500)))throw new Error("The source did not return the documented CSV format.");
+  if(!csv||!/(^|\n)(datetime_utc|time_unix|timestamp|datetime),/i.test(csv.slice(0,500)))throw new Error("The source did not return the documented CSV format.");
   const raw=parseCSV(csv.replace(/^datetime_utc,/i,"timestamp,"));
   if(raw.length<100)throw new Error("The API returned fewer than 100 usable minute bars.");
   const five=aggregateToFiveMinutes(raw);
