@@ -108,8 +108,8 @@ function runModel(data,cfg){
    const upper=Math.max(dayOpen,pc)*(1+sigma),lower=Math.min(dayOpen,pc)*(1-sigma);
    if(state===1){
     const hit=order.side===1?b.l<=order.limit-tick:b.h>=order.limit+tick;
-    if(hit&&k<=order.expiry){state=2;pos=order;pos.entryK=k;pos.mae=0;pos.mfe=0}
-    else if(k>=order.expiry){state=0;order=null;freeFrom=order?order.expiry:k}
+    if(hit&&k<=order.expiry){state=2;pos=order;pos.entryK=k;pos.entryTime=fmtET.format(new Date(b.t));pos.entryMs=b.t;pos.mae=0;pos.mfe=0}
+    else if(k>=order.expiry){freeFrom=order.expiry;state=0;order=null}
    }
    if(state===2&&pos){
     const fav=pos.side===1?b.h-pos.limit:pos.limit-b.l,adverse=pos.side===1?pos.limit-b.l:b.h-pos.limit;
@@ -137,7 +137,7 @@ function runModel(data,cfg){
        const riskPts=Math.max(Math.round(cfg.stopFrac*avgRange/tick)*tick,cfg.minStop);
        const qty=Math.min(cfg.maxContracts,Math.floor(cfg.risk/(riskPts*cfg.pv)));
        if(qty<1)continue;
-       order={side,limit,riskPts,stop:limit-side*riskPts,target:limit+side*cfg.rr*riskPts,expiry:k+cfg.expiry,qty,entryTime:fmtET.format(new Date(b.t)),entryMs:b.t};
+       order={side,limit,riskPts,stop:limit-side*riskPts,target:limit+side*cfg.rr*riskPts,expiry:k+cfg.expiry,qty,signalTime:fmtET.format(new Date(b.t)),signalMs:b.t};
        state=1;
       }
      }
